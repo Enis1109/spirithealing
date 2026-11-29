@@ -1,7 +1,7 @@
 import express from 'express';
 import { ExperienceValidationError } from './experiencePolicy.js';
 
-export const registerExperienceRoutes = (app, { service, getMember, sameOrigin, enabled, reminders }) => {
+export const registerExperienceRoutes = (app, { service, getMember, sameOrigin, enabled, reminders, meditations }) => {
     const identify = async (req, res, admin = false) => {
         res.set('Cache-Control', 'no-store');
         if (!enabled) { res.status(404).json({ ok: false, error: 'not_available' }); return null; }
@@ -24,7 +24,8 @@ export const registerExperienceRoutes = (app, { service, getMember, sameOrigin, 
     };
     app.get('/api/members/experience', guarded(async (req, res) => {
         const member = await identify(req, res); if (!member) return;
-        res.json({ ok: true, ...await service.overview(member) });
+        res.json({ ok: true, ...await service.overview(member),
+            ...(meditations ? { meditations: await meditations.list(member) } : {}) });
     }));
     app.get('/api/members/experience/live', guarded(async (req, res) => {
         const member = await identify(req, res); if (!member) return;

@@ -20,6 +20,10 @@ async function request(url, options) {
         account_unavailable: 'Dieses Konto kann nicht manuell aktiviert werden. Gesperrte und administrative Konten bleiben unverändert.',
         existing_plan_conflict: 'Für dieses Konto besteht eine andere Zugangsart. Bitte die vorhandene Vereinbarung gesondert prüfen.',
         access_not_current: 'Der Zugang muss bereits begonnen haben und noch aktiv sein.',
+        invalid_meditation_asset: 'Bitte eine MP3 und ein Cover als PNG oder JPEG auswählen.',
+        asset_too_large: 'Die MP3 darf bis zu 60 MB und das Cover bis zu 8 MB groß sein.',
+        asset_already_exists: 'Eine andere Datei ist bereits gespeichert und bleibt unverändert. Ein Austausch muss gesondert geprüft werden.',
+        reviewed_required: 'Bitte Inhalt, Schnitt und Freigabe der Einzelmeditation bestätigen.',
     };
     if (!response.ok || !data.ok) throw new Error(errors[data.error]
         || `Die Änderung konnte nicht ausgeführt werden (${data.error || response.status}).`);
@@ -108,6 +112,20 @@ export function ExperienceGroup({ member }) {
             form.reset(); setNotice('Handout geschützt zum Treffen gespeichert.');
         });
     };
+    const uploadMeditation = event => {
+        event.preventDefault(); const form = event.currentTarget; const fields = new FormData(form);
+        action(async () => {
+            if (fields.get('reviewed') !== 'on') throw new Error('Bitte Inhalt und Freigabe der Einzelmeditation bestätigen.');
+            const files = [['audio', fields.get('audio'), 60], ['cover', fields.get('cover'), 8]];
+            for (const [kind, file, limit] of files) {
+                if (!file?.size || file.size > limit * 1024 * 1024) throw new Error(`Bitte ${kind === 'audio' ? 'eine MP3 bis 60 MB' : 'ein PNG oder JPEG bis 8 MB'} auswählen.`);
+            }
+            for (const [kind, file] of files) await request(`/api/admin/experience/meditations/reine-maennliche-energie-2026-11-29/${kind}?reviewed=1`, {
+                method: 'PUT', headers: { 'Content-Type': kind === 'audio' ? 'audio/mpeg' : file.type }, body: file,
+            });
+            form.reset(); setNotice('Einzelmeditation mit Cover geschützt in der Erfahrungsgruppe gespeichert.');
+        });
+    };
     const importMeetings = event => {
         event.preventDefault(); const fields = new FormData(event.currentTarget);
         action(async () => {
@@ -158,6 +176,19 @@ export function ExperienceGroup({ member }) {
                     <p className="mt-3">Sonntags um 19 Uhr, deutsche Zeit. Hier kommst du zu unserem gemeinsamen Zoom-Treffen.</p>
                     <a className={`${buttonClass} mt-4`} href={`${endpoint}/live`} target="_blank" rel="noopener noreferrer">Zum Live-Treffen</a>
                 </div>}
+                {data.meditations?.length > 0 && <section aria-labelledby="experience-meditations-title" className="space-y-4">
+                    <h2 id="experience-meditations-title" className="font-serif text-2xl">Meditation für deine Weiterarbeit</h2>
+                    {data.meditations.map(meditation => <article key={meditation.key} className="grid gap-6 rounded-2xl border border-[#b8d9d4] bg-white p-6 sm:grid-cols-[minmax(0,15rem)_1fr]">
+                        <img src={meditation.coverUrl} alt={`Cover: ${meditation.title}`} width="1254" height="1254" loading="lazy" className="aspect-square w-full rounded-xl object-contain" />
+                        <div className="min-w-0">
+                            <p className="text-sm text-[#547875]">Geführte Meditation · {dateText(meditation.occurredAt)}</p>
+                            <h3 className="mt-3 font-serif text-2xl leading-snug">{meditation.title}</h3>
+                            <p className="mt-3 leading-6 text-[#42625f]">{meditation.description}</p>
+                            <audio controls preload="none" aria-label={meditation.title} src={meditation.audioUrl} className="mt-5 w-full" />
+                            <a href={meditation.downloadUrl} className={`${buttonClass} mt-4`}><Download className="h-5 w-5" />Meditation als MP3 herunterladen</a>
+                        </div>
+                    </article>)}
+                </section>}
                 <div className="flex flex-wrap items-center gap-3">
                     <button className={buttonClass} onClick={() => setFilter('all')} aria-pressed={filter === 'all'}>Alle Treffen</button>
                     <button className={buttonClass} onClick={() => setFilter('handouts')} aria-pressed={filter === 'handouts'}>Handouts</button>
@@ -206,6 +237,14 @@ export function ExperienceGroup({ member }) {
         {member.role === 'admin' && <details open={editing ? true : undefined} className="rounded-2xl border border-[#d8bf74] bg-white p-6">
             <summary className="cursor-pointer text-lg font-bold">Erfahrungsgruppe verwalten</summary>
             <p className="mt-4 text-sm">Zeitangaben in den Formularen beziehen sich auf die Zeitzone dieses Geräts. Speicherung erfolgt mit eindeutigem Zeitpunkt.</p>
+            <form onSubmit={uploadMeditation} className="mt-6 space-y-4 border-t pt-6">
+                <h3 className="text-xl font-bold">Einzelmeditation vom 29. November 2026</h3>
+                <p>Deiner reinen männlichen Energie begegnen. Audio und Cover bleiben hinter dem Zugang der Erfahrungsgruppe. Bestehende, abweichende Dateien werden nicht überschrieben.</p>
+                <label className="block">Meditation als MP3 bis 60 MB<input className={fieldClass} name="audio" type="file" accept="audio/mpeg,.mp3" required /></label>
+                <label className="block">Cover als PNG oder JPEG bis 8 MB<input className={fieldClass} name="cover" type="file" accept="image/png,image/jpeg,.png,.jpg,.jpeg" required /></label>
+                <label className="flex items-start gap-3"><input className="mt-1" type="checkbox" name="reviewed" required />Meditation, Schnitt und Freigabe für die Erfahrungsgruppe sind geprüft.</label>
+                <button disabled={busy} className={buttonClass}>Einzelmeditation geschützt speichern</button>
+            </form>
             <form onSubmit={importMeetings} className="mt-6 space-y-4 border-t pt-6">
                 <h3 className="text-xl font-bold">Vorhandene Treffen importieren</h3>
                 <p>Das geprüfte Zoom-Importregister legt Treffen ausschließlich als Entwurf an. Es schaltet keine Mitglieder frei, veröffentlicht nichts und enthält keine Downloadlinks.</p>

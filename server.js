@@ -13,6 +13,7 @@ import { createClosingService, initializeClosingQuestionnaire, registerClosingRo
 import { sendClosingNotification, sendClosingConfirmation } from './server/mailer.js';
 import { createExperienceService, initializeExperienceGroup } from './server/experienceGroup.js';
 import { registerExperienceRoutes } from './server/experienceRoutes.js';
+import { createExperienceMeditationService, initializeExperienceMeditations, registerExperienceMeditationRoutes } from './server/experienceMeditations.js';
 import { createExperienceReminderService, initializeExperienceReminders, startExperienceReminderWorker } from './server/experienceReminders.js';
 import {
     sendContactNotification,
@@ -356,10 +357,13 @@ registerClosingRoutes(app, { service: closingService, enabled: closingEnabled, g
     sameOrigin: adminSameOriginOnly, limiter: submissionLimiter });
 const experienceService = createExperienceService({ db: database,
     joinUrl: experienceEnabled ? process.env.EXPERIENCE_ZOOM_JOIN_URL : null });
+const experienceMeditations = createExperienceMeditationService({ db: database });
+registerExperienceMeditationRoutes(app, { service: experienceMeditations, getMember: getMemberFromRequest,
+    sameOrigin: adminSameOriginOnly, enabled: experienceEnabled });
 const experienceReminders = createExperienceReminderService({ db: database, sendMail: sendExperienceReminder,
     enabled: experienceEnabled && process.env.EXPERIENCE_REMINDERS_ENABLED === 'true' });
 registerExperienceRoutes(app, { service: experienceService, getMember: getMemberFromRequest,
-    sameOrigin: adminSameOriginOnly, enabled: experienceEnabled, reminders: experienceReminders });
+    sameOrigin: adminSameOriginOnly, enabled: experienceEnabled, reminders: experienceReminders, meditations: experienceMeditations });
 
 const zepterLandingOnly = (request, response, next) => {
     const origin = request.get("origin");
@@ -1984,6 +1988,7 @@ const initializeServices = async () => {
     await initializeConstellationAvailability(database);
     if (experienceEnabled) {
         await initializeExperienceGroup(database);
+        await initializeExperienceMeditations(database);
         await initializeManualExperienceAccess(database);
         await initializeExperienceReminders(database);
         startExperienceReminderWorker(experienceReminders);
