@@ -7,11 +7,15 @@ import { NotFound } from "@/sections/NotFound"
 import { constellationDays, constellationDate, constellationDayPath, constellationPlace,
   constellationTime, constellationTicketPrices } from "@/content/constellationDays"
 
+const closedDecemberDays = new Set(["2026-12-12", "2026-12-13"])
+const januaryDays = constellationDays.filter(({ id }) => id === "2027-01-30" || id === "2027-01-31")
+
 const copy = {
   de: {
     main: "Aufstellungsarbeit", title: "Live-Aufstellung in Berlin",
-    intro: "Mit Sabine und Selcan. Im Dezember und Januar widmen wir vier einzelne Tage der reinen Aufstellungsarbeit. Samstags arbeiten wir hauptsächlich auf Türkisch, sonntags hauptsächlich auf Deutsch. Du kannst an jedem der Tage teilnehmen: Wir übersetzen zwischen Türkisch und Deutsch.",
+    intro: "Mit Sabine und Selcan. Die nächsten Aufstellungstage finden im Januar statt. Samstags arbeiten wir hauptsächlich auf Türkisch, sonntags hauptsächlich auf Deutsch. Du kannst an beiden Januarterminen teilnehmen: Wir übersetzen zwischen Türkisch und Deutsch.",
     terms: "Termine und freie Plätze", choose: "Wähle deinen Aufstellungstag. Jeder Tag ist einzeln buchbar.",
+    ended: "Termin beendet", endedText: "Dieser Termin ist vorbei. Schau dir gern unsere nächsten Aufstellungstage in Berlin-Kreuzberg an.", next: "Aufstellungstage im Januar", archived: "Zum vergangenen Termin",
     details: "Zu diesem Termin", back: "Alle Berliner Termine", language: { de: "Hauptsächlich Deutsch", tr: "Hauptsächlich Türkisch" },
     translation: "Auch wenn du die andere Sprache sprichst, kannst du an diesem Tag teilnehmen. Wir übersetzen zwischen Türkisch und Deutsch.",
     own: "Eigene Aufstellung", returning: "Stellvertretung · für Mitglieder", new: "Stellvertretung · neu dabei",
@@ -30,8 +34,9 @@ const copy = {
   },
   tr: {
     main: "Dizim çalışması", title: "Berlin’de canlı dizim",
-    intro: "Sabine ve Selcan ile. Aralık ve Ocak aylarında dört ayrı günü dizim çalışmasına ayırıyoruz. Cumartesi günleri ağırlıklı olarak Türkçe, pazar günleri ağırlıklı olarak Almanca çalışacağız. İstediğin güne katılabilirsin; Türkçe ve Almanca arasında çeviri yapacağız.",
+    intro: "Sabine ve Selcan ile. Bir sonraki dizim günlerimiz ocak ayında. Cumartesi günleri ağırlıklı olarak Türkçe, pazar günleri ağırlıklı olarak Almanca çalışacağız. İstediğin güne katılabilirsin; Türkçe ve Almanca arasında çeviri yapacağız.",
     terms: "Tarihler ve boş yerler", choose: "Dizim gününü seç. Her gün ayrı rezerve edilir.",
+    ended: "Etkinlik sona erdi", endedText: "Bu etkinlik sona erdi. Berlin-Kreuzberg’deki bir sonraki dizim günlerimize göz atabilirsin.", next: "Ocak ayındaki dizim günleri", archived: "Geçmiş etkinliği gör",
     details: "Bu tarihe git", back: "Berlin’deki tüm tarihler", language: { de: "Ağırlıklı olarak Almanca", tr: "Ağırlıklı olarak Türkçe" },
     translation: "Diğer dili konuşuyor olsan da bu güne katılabilirsin. Türkçe ve Almanca arasında çeviri yapacağız.",
     own: "Kendi dizimin", returning: "Temsilci olarak · üyeler için", new: "Temsilci olarak · yeni katılanlar",
@@ -62,6 +67,7 @@ export const BerlinLive = () => {
   const t = copy[language]
   const availability = useConstellationAvailability()
   const day = dayId ? constellationDays.find(item => item.id === dayId) : null
+  const closed = Boolean(day && closedDecemberDays.has(day.id))
   const seats = day ? availability === null ? null : availability?.[day.id] : undefined
   const berlinPath = `/berlin-live${language === "tr" ? "?lang=tr" : ""}`
   if (dayId && !day) return <NotFound/>
@@ -72,13 +78,20 @@ export const BerlinLive = () => {
     ...(day ? [{ label: constellationDate(day.date, language) }] : []),
   ]}>
     <section className="mx-auto grid max-w-7xl items-center gap-9 px-5 py-12 sm:px-8 lg:grid-cols-[1.25fr_0.75fr]">
-      <div><p className="text-sm font-bold uppercase tracking-[0.16em] text-[#a67426]">{day ? t.language[day.language] : language === "tr" ? "Sabine ve Selcan ile" : "Mit Sabine und Selcan"}</p><h1 className="mt-4 text-4xl font-bold leading-tight sm:text-5xl">{day ? constellationDate(day.date, language) : t.title}</h1><p className="mt-6 max-w-3xl text-lg leading-8 text-[#49635f]">{day ? t.scope : t.intro}</p>{day && <p className="mt-4 max-w-3xl leading-7 text-[#49635f]">{t.translation}</p>}<Facts language={language}/><p className="mt-4 text-sm leading-7 text-[#49635f]">{t.capacity}</p>{day && <div className="mt-5"><ConstellationPlaces seats={seats} language={language}/></div>}</div>
+      <div><p className="text-sm font-bold uppercase tracking-[0.16em] text-[#a67426]">{day ? t.language[day.language] : language === "tr" ? "Sabine ve Selcan ile" : "Mit Sabine und Selcan"}</p><h1 className="mt-4 text-4xl font-bold leading-tight sm:text-5xl">{day ? constellationDate(day.date, language) : t.title}</h1><p className="mt-6 max-w-3xl text-lg leading-8 text-[#49635f]">{closed ? t.endedText : day ? t.scope : t.intro}</p>{day && !closed && <p className="mt-4 max-w-3xl leading-7 text-[#49635f]">{t.translation}</p>}<Facts language={language}/>{!closed && <p className="mt-4 text-sm leading-7 text-[#49635f]">{t.capacity}</p>}{day && !closed && <div className="mt-5"><ConstellationPlaces seats={seats} language={language}/></div>}</div>
       <img src="/familie/berlin.jpeg" alt="" className="h-64 w-full rounded-[2rem] object-cover lg:h-80"/>
     </section>
     {!day ? <section id="termine" className="mx-auto max-w-7xl px-5 pb-12 pt-6 sm:px-8">
       <h2 className="text-3xl font-bold">{t.terms}</h2><p className="mt-4 text-lg leading-8 text-[#49635f]">{t.choose}</p>
-      <div className="mt-8 grid gap-5 md:grid-cols-2">{constellationDays.map(item => <article key={item.id} id={`tag-${item.id}`} className="flex scroll-mt-8 flex-col rounded-[1.75rem] border border-[#cbded6] bg-white p-6 sm:p-8"><p className="text-sm font-bold text-[#a67426]">{t.language[item.language]}</p><h3 className="mt-3 text-2xl font-bold">{constellationDate(item.date, language)}</h3><Facts language={language}/><div className="mt-5"><ConstellationPlaces seats={availability === null ? null : availability?.[item.id]} language={language}/></div><p className="mb-6 mt-4 text-sm leading-6 text-[#49635f]">{language === "tr" ? "Temsilci: 22 € veya 44 € · kendi dizimi: 160 €" : "Stellvertretung: 22 € oder 44 € · eigene Aufstellung: 160 €"}</p><Link to={constellationDayPath(item, language)} className="mt-auto inline-flex min-h-12 items-center justify-between gap-3 rounded-full bg-[#0f7d79] px-6 py-3 font-bold text-white hover:bg-[#075a57]">{availability?.[item.id]?.total === 0 ? t.full : t.details}<ArrowRight size={18}/></Link></article>)}</div>
+      <div className="mt-8 grid gap-5 md:grid-cols-2">{constellationDays.map(item => <article key={item.id} id={`tag-${item.id}`} className="flex scroll-mt-8 flex-col rounded-[1.75rem] border border-[#cbded6] bg-white p-6 sm:p-8"><p className="text-sm font-bold text-[#a67426]">{t.language[item.language]}</p><h3 className="mt-3 text-2xl font-bold">{constellationDate(item.date, language)}</h3><Facts language={language}/>{closedDecemberDays.has(item.id) ? <p className="mb-6 mt-5 text-sm font-bold text-[#49635f]">{t.ended}</p> : <><div className="mt-5"><ConstellationPlaces seats={availability === null ? null : availability?.[item.id]} language={language}/></div><p className="mb-6 mt-4 text-sm leading-6 text-[#49635f]">{language === "tr" ? "Temsilci: 22 € veya 44 € · kendi dizimi: 160 €" : "Stellvertretung: 22 € oder 44 € · eigene Aufstellung: 160 €"}</p></>}<Link to={constellationDayPath(item, language)} className="mt-auto inline-flex min-h-12 items-center justify-between gap-3 rounded-full bg-[#0f7d79] px-6 py-3 font-bold text-white hover:bg-[#075a57]">{closedDecemberDays.has(item.id) ? t.archived : availability?.[item.id]?.total === 0 ? t.full : t.details}<ArrowRight size={18}/></Link></article>)}</div>
       <Link to="/vortraege-seminare#kalender" className="mt-7 inline-block underline underline-offset-4">{language === "tr" ? "Etkinlik takvimine git" : "Zum Veranstaltungskalender"}</Link>
+    </section> : closed ? <section aria-labelledby="january-dates" className="mx-auto max-w-7xl px-5 py-8 sm:px-8">
+      <p className="text-sm font-bold text-[#49635f]">{t.ended}</p>
+      <h2 id="january-dates" className="mt-3 text-3xl font-bold">{t.next}</h2>
+      <div className="mt-5 grid gap-3 sm:grid-cols-2">
+        {januaryDays.map(item => <Link key={item.id} to={constellationDayPath(item)} className="inline-flex min-h-12 items-center justify-between gap-3 rounded-xl bg-[#0f7d79] px-5 py-3 font-bold text-white hover:bg-[#075a57]"><span>{constellationDate(item.date, language)}<span className="block text-sm">{t.language[item.language]}</span></span><ArrowRight size={18}/></Link>)}
+      </div>
+      <Link to={berlinPath} className="mt-7 inline-flex items-center gap-2 font-bold text-[#075a57]"><ArrowLeft size={18}/>{t.back}</Link>
     </section> : <section id="teilnahme" className="mx-auto max-w-7xl px-5 py-8 sm:px-8">
       <div className="grid gap-5 lg:grid-cols-3">{["returning", "new", "own"].map(type => {
         const checkoutUrl = day.links[type]
