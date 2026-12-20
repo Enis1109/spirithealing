@@ -25,6 +25,7 @@ export async function initializeRaunaechteWelcome(db) {
   await db.execute(`CREATE TABLE IF NOT EXISTS raunaechte_deliveries (
     stripe_id VARCHAR(128) PRIMARY KEY,
     email VARCHAR(254) NOT NULL,
+    first_name VARCHAR(60) NULL,
     invoice_url VARCHAR(2048) NULL,
     created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
     welcome_status VARCHAR(20) NOT NULL DEFAULT 'pending',
@@ -32,6 +33,18 @@ export async function initializeRaunaechteWelcome(db) {
     welcome_updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
     INDEX raunaechte_welcome_queue (welcome_status, welcome_updated_at)
   ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`);
+  // Existing paid and free registrations stay untouched; only add missing metadata.
+  try {
+    await db.execute('SELECT first_name FROM raunaechte_deliveries LIMIT 0');
+  } catch (error) {
+    if (error?.code !== 'ER_BAD_FIELD_ERROR') throw error;
+    try {
+      await db.execute('ALTER TABLE raunaechte_deliveries ADD COLUMN first_name VARCHAR(60) NULL');
+    } catch (migrationError) {
+      // More than one HTTP process may check the schema at the same time.
+      if (migrationError?.code !== 'ER_DUP_FIELDNAME') throw migrationError;
+    }
+  }
 }
 
 export async function recordRaunaechtePurchase(db, event) {
@@ -73,18 +86,25 @@ function stripeInvoiceUrl(value) {
   }
 }
 
+function cleanFirstName(value) {
+  if (typeof value !== 'string' || value.length > 180 || /[\p{C}\r\n\t]/u.test(value)) return null;
+  const name = value.trim().normalize('NFC').replace(/ +/gu, ' ');
+  return name.length <= 60 && /^[\p{L}\p{M}][\p{L}\p{M} .’'\-]*$/u.test(name) ? name : null;
+}
+
 export async function recordRaunaechteFreeSignup(db, body) {
   const email = typeof body?.email === 'string' ? body.email.trim().toLowerCase() : '';
   if (!email || email.length > 254
       || !/^[a-z0-9!#$%&'*+/=?^_{}|~-]+(?:\.[a-z0-9!#$%&'*+/=?^_{}|~-]+)*@(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.)+[a-z0-9](?:[a-z0-9-]*[a-z0-9])?$/i.test(email)) return false;
   // Honeypot: acknowledge scripted submissions without saving or sending anything.
   if (body.website) return true;
+  const firstName = cleanFirstName(body.firstName);
   const id = 'free_' + createHash('sha256').update(email).digest('hex');
   // Keep invoices and prior registrations intact. The existing unique key also deduplicates concurrent free signups.
-  await db.execute(`INSERT INTO raunaechte_deliveries (stripe_id, email, invoice_url)
-    SELECT ?, ?, NULL WHERE NOT EXISTS (
+  await db.execute(`INSERT INTO raunaechte_deliveries (stripe_id, email, first_name, invoice_url)
+    SELECT ?, ?, ?, NULL WHERE NOT EXISTS (
       SELECT 1 FROM raunaechte_deliveries WHERE email = ? AND invoice_url IS NULL
-    ) ON DUPLICATE KEY UPDATE stripe_id = stripe_id`, [id, email, email]);
+    ) ON DUPLICATE KEY UPDATE stripe_id = stripe_id`, [id, email, firstName, email]);
   return true;
 }
 
@@ -106,26 +126,27 @@ export function raunaechteFreeWelcomeConfig(env = process.env) {
   }
 }
 
-export function raunaechteFreeWelcomeCopy({ zoomUrl }, now = Date.now()) {
+export function raunaechteFreeWelcomeCopy({ zoomUrl, firstName }, now = Date.now()) {
+  const name = cleanFirstName(firstName);
   const openingOver = now >= Date.parse('2026-12-23T19:15:00Z');
   const workbookDayOver = now >= Date.parse('2026-12-23T23:00:00Z');
   const start = openingOver
     ? 'Beim Auftakt am 23. Dezember haben wir auf das alte Jahr geschaut und unsere Wünsche für das neue Jahr aufgeschrieben.'
     : 'Am 23. Dezember nehmen wir uns zum Auftakt gemeinsam Zeit, auf das alte Jahr zu schauen und unsere Wünsche für das neue Jahr aufzuschreiben.';
   const preparation = openingOver
-    ? 'Für das Ritual könnt ihr euch 13 kleine Zettel und einen Stift bereitlegen. Wenn ihr mögt, stellt eine Kerze dazu.'
-    : 'Legt euch für den Abend bitte 13 kleine Zettel und einen Stift bereit. Wenn ihr mögt, stellt eine Kerze dazu.';
+    ? 'Für das Ritual kannst du dir 13 kleine Zettel und einen Stift bereitlegen. Wenn du magst, stell eine Kerze dazu.'
+    : 'Leg dir für den Abend bitte 13 kleine Zettel und einen Stift bereit. Wenn du magst, stell eine Kerze dazu.';
   const workbook = workbookDayOver
     ? 'Das Workbook gehört zu einer eigenen E-Mail und ist hier nicht angehängt.'
-    : 'Das Workbook bekommt ihr am 23. Dezember in einer eigenen E-Mail.';
+    : 'Das Workbook bekommst du am 23. Dezember in einer eigenen E-Mail.';
   const times = openingOver
-    ? 'Die weiteren Live-Abende sind am 30. Dezember und am 6. Januar, jeweils um 19 Uhr deutscher Zeit / 21 Uhr in der Türkei. Für beide Abende könnt ihr denselben Link nutzen: Zum Zoom-Raum.'
-    : 'Wir sehen uns am 23. und 30. Dezember und am 6. Januar, jeweils um 19 Uhr deutscher Zeit / 21 Uhr in der Türkei. Für alle drei Abende könnt ihr denselben Link nutzen: Zum Zoom-Raum.';
+    ? 'Die weiteren Live-Abende sind am 30. Dezember und am 6. Januar, jeweils um 19 Uhr deutscher Zeit / 21 Uhr in der Türkei. Für beide Abende kannst du denselben Link nutzen: Zum Zoom-Raum.'
+    : 'Wir sehen uns am 23. und 30. Dezember und am 6. Januar, jeweils um 19 Uhr deutscher Zeit / 21 Uhr in der Türkei. Für alle drei Abende kannst du denselben Link nutzen: Zum Zoom-Raum.';
   return {
     subject: 'Willkommen zu unseren Raunächten',
     zoomUrl,
-    text: ['Ihr Lieben,',
-      'schön, dass ihr dabei seid. Die Raunächte sind unser Geschenk an euch für das gemeinsame Jahr. ' + start,
+    text: [name ? 'Hallo ' + name + ',' : 'Hallo,',
+      'schön, dass du dabei bist. Die Raunächte sind unser Geschenk an dich für das gemeinsame Jahr. ' + start,
       preparation + ' ' + workbook,
       times,
       'Von Herzen\nSelcan & Sabine'].join('\n\n'),
@@ -163,7 +184,7 @@ function raunaechteInvoiceCopy(invoiceUrl) {
 
 export async function deliverRaunaechteWelcomes(db, sendMail, getFreeConfig = raunaechteFreeWelcomeConfig) {
   const freeConfig = await getFreeConfig();
-  const [rows] = await db.execute(`SELECT stripe_id, email, invoice_url, welcome_attempts
+  const [rows] = await db.execute(`SELECT stripe_id, email, first_name, invoice_url, welcome_attempts
     FROM raunaechte_deliveries
     WHERE welcome_status = 'pending'
       AND (LEFT(stripe_id, 5) <> 'free_' OR ? = 1)
@@ -181,7 +202,7 @@ export async function deliverRaunaechteWelcomes(db, sendMail, getFreeConfig = ra
 
     let status = 'sent';
     try {
-      const copy = row.invoice_url ? raunaechteInvoiceCopy(row.invoice_url) : isFree ? raunaechteFreeWelcomeCopy(freeConfig) : raunaechteWelcomeCopy();
+      const copy = row.invoice_url ? raunaechteInvoiceCopy(row.invoice_url) : isFree ? raunaechteFreeWelcomeCopy({ ...freeConfig, firstName: row.first_name }) : raunaechteWelcomeCopy();
       await sendMail({ ...copy, email: row.email, messageId: `<raunaechte-${id}@spirit-healing.tr>` });
     } catch (error) {
       // Retry only failures known to precede handoff. An ambiguous SMTP result must not produce a duplicate.
