@@ -1,3 +1,4 @@
+import { raunaechteSignupBody } from "../../shared/raunaechteAttribution.js";
 import { useEffect, useRef, useState } from "react"
 import { Link } from "react-router-dom"
 import { ArrowDown, ArrowRight, ArrowUpRight, BookOpen, CalendarDays, Check, Facebook, Headphones, Instagram, MoonStar, PanelsTopLeft, Video, Youtube } from "lucide-react"
@@ -128,7 +129,7 @@ function FreeRegistration() {
       const response = await fetch("/api/raunaechte/register", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email: fields.get("email"), firstName: fields.get("firstName"), website: fields.get("website") }),
+        body: JSON.stringify(raunaechteSignupBody(fields, window.location.search)),
       })
       if (!response.ok || !(await response.json()).ok) throw new Error("signup_failed")
       setStatus("success")
@@ -150,7 +151,7 @@ function FreeRegistration() {
       <label className="block text-sm font-bold" htmlFor="raun-first-name">Dein Vorname <span className="font-normal">(freiwillig)</span></label>
       <input id="raun-first-name" type="text" name="firstName" autoComplete="given-name" maxLength={60} className="min-h-12 w-full rounded-xl border border-[#9bae9f] bg-white px-4 py-3 text-base focus:outline-2 focus:outline-offset-2 focus:outline-[#164942]" />
       <div hidden aria-hidden="true"><input name="website" type="text" tabIndex={-1} autoComplete="off" /></div>
-      <p className="text-xs leading-5 text-[#49625b]">Wir nutzen deine E-Mail-Adresse für deine Teilnahme an den Raunächten und deinen Vornamen nur für die persönliche Anrede. <Link to="/datenschutz" className="font-semibold underline">Datenschutz</Link></p>
+      <p className="text-xs leading-5 text-[#49625b]">Wir nutzen deine E-Mail-Adresse für deine Teilnahme an den Raunächten und deinen Vornamen nur für die persönliche Anrede. Bei einer Anmeldung über einen gekennzeichneten Link zählen wir den Kanal, über den du zu uns gekommen bist. <Link to="/datenschutz" className="font-semibold underline">Datenschutz</Link></p>
       <button type="submit" className={primary} disabled={status === "sending"}>{status === "sending" ? "Anmeldung läuft …" : "Kostenlos anmelden"} <ArrowRight size={17} aria-hidden="true" /></button>
       {status === "error" && <p role="alert" className="text-sm font-semibold text-[#842f2f]">Die Anmeldung ist gerade nicht möglich. Bitte versuche es in ein paar Minuten erneut.</p>}
     </form>
