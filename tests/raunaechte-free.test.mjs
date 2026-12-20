@@ -1,29 +1,29 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { deliverRaunaechteWelcomes, recordRaunaechteFreeSignup, raunaechteFreeWelcomeConfig, raunaechteFreeWelcomeCopy, listRaunaechteFunnelRecipients } from '../server/raunaechteWelcome.js';
+import { deliverRaunaechteWelcomes, recordRaunaechteFreeSignup, raunaechteFreeWelcomeConfig, raunaechteFreeWelcomeCopy, listRaunaechteFunnelRecipients, initializeRaunaechteWelcome } from '../server/raunaechteWelcome.js';
 
 test('normalizes emails and uses one free key across repeated submissions', async () => {
   const rows = new Map();
-  const db = { execute: async (sql, [id, email, lookup]) => {
+  const db = { execute: async (sql, [id, email, firstName, lookup]) => {
     assert.match(sql, /ON DUPLICATE KEY/u);
     assert.equal(lookup, email);
-    rows.set(id, email);
+    if (!rows.has(id)) rows.set(id, { email, firstName });
     return [{ affectedRows: 1 }];
   } };
   assert.equal(await recordRaunaechteFreeSignup(db, {email:'invalid'}), false);
   assert.equal(await recordRaunaechteFreeSignup(db, {email:'name,<other@example.org>'}), false);
   assert.equal(await recordRaunaechteFreeSignup(db, { email:'robot@example.org', website:'filled' }), true);
   assert.equal(rows.size, 0);
-  await recordRaunaechteFreeSignup(db, {email:' Person@Example.org '});
-  await recordRaunaechteFreeSignup(db, {email:'person@example.org'});
-  assert.deepEqual([...rows.values()], ['person@example.org']);
+  await recordRaunaechteFreeSignup(db, {email:' Person@Example.org ', firstName:' Şule '});
+  await recordRaunaechteFreeSignup(db, {email:'person@example.org', firstName:'Ignored duplicate'});
+  assert.deepEqual([...rows.values()], [{ email:'person@example.org', firstName:'Şule' }]);
   assert.match([...rows.keys()][0], /^free_[a-f0-9]{64}$/u);
 });
 
 test('the existing welcome worker sends a free confirmation without an invoice', async () => {
   const messages = [];
-  const row = {stripe_id:'free_sample', email:'person@example.org', invoice_url:null, welcome_attempts:0};
+  const row = {stripe_id:'free_sample', email:'person@example.org', first_name:'Şule', invoice_url:null, welcome_attempts:0};
   const db = { execute: async (sql) => sql.startsWith('SELECT') ? [[row]] : [{affectedRows:1}] };
   const config = {zoomUrl:'https://zoom.us/j/1234'};
   await deliverRaunaechteWelcomes(db, async (message) => messages.push(message), async () => config);
@@ -33,6 +33,7 @@ test('the existing welcome worker sends a free confirmation without an invoice',
   assert.equal(messages[0].workbookPath, undefined);
   assert.equal(messages[0].attachments, undefined);
   assert.equal(messages[0].zoomUrl, config.zoomUrl);
+  assert.match(messages[0].text, /^Hallo Şule,\n\nschön, dass du dabei bist/u);
   assert.match(messages[0].text, /13 kleine Zettel und einen Stift/u);
 });
 
@@ -57,14 +58,14 @@ test('early welcome lists the three dates and separate workbook on December 23',
   const now = Date.parse('2026-12-20T12:00:00Z');
   const copy = raunaechteFreeWelcomeCopy({zoomUrl:'https://zoom.us/j/1234'}, now);
   assert.match(copy.text, /das gemeinsame Jahr/);
-  assert.match(copy.text, /Workbook bekommt ihr am 23. Dezember in einer eigenen E-Mail/);
+  assert.match(copy.text, /Workbook bekommst du am 23. Dezember in einer eigenen E-Mail/);
   assert.match(copy.text, /23. und 30. Dezember und am 6. Januar/);
   assert.equal(copy.workbookPath, undefined);
 });
 
 test('late welcome does not promise an earlier workbook delivery', () => {
   const copy = raunaechteFreeWelcomeCopy({zoomUrl:'https://zoom.us/j/1234'}, Date.parse('2026-12-24T00:00:00Z'));
-  assert.doesNotMatch(copy.text, /Workbook bekommt ihr am 23./);
+  assert.doesNotMatch(copy.text, /Workbook bekommst du am 23./);
   assert.match(copy.text, /weiteren Live-Abende sind am 30. Dezember und am 6. Januar/);
 });
 
@@ -75,4 +76,31 @@ test('funnel roster queries the dedicated programme table and deduplicates norma
     return [[{email: 'paid@example.org'}, {email: 'free@example.org'}]];
   }};
   assert.deepEqual(await listRaunaechteFunnelRecipients(db), ['paid@example.org', 'free@example.org']);
+});
+
+
+test('first name is optional, private, and safe to use in the greeting', async () => {
+  const received = [];
+  const db = {execute:async (_sql, params) => {received.push(params[2]);return [{affectedRows:1}];}};
+  await recordRaunaechteFreeSignup(db,{email:'guest@example.org'});
+  await recordRaunaechteFreeSignup(db,{email:'guest@example.org',firstName:'<em>Kim</em>'});
+  await recordRaunaechteFreeSignup(db,{email:'guest@example.org',firstName:'Kim\nCc: hidden'});
+  await recordRaunaechteFreeSignup(db,{email:'guest@example.org',firstName:'Anne-Marie'});
+  assert.deepEqual(received,[null,null,null,'Anne-Marie']);
+  const mail=raunaechteFreeWelcomeCopy({zoomUrl:'https://zoom.us/j/1234',firstName:null},Date.parse('2026-12-20T12:00:00Z'));
+  assert.match(mail.text,/^Hallo,\n\nschön, dass du dabei bist/);
+  assert.doesNotMatch(mail.text,/\b(ihr|euch|könnt euch)\b/i);
+});
+
+test('first-name migration is additive and idempotent, including a startup race', async () => {
+  const calls=[];
+  const db={execute:async sql=>{
+    calls.push(sql);
+    if(sql.startsWith('SELECT')) throw Object.assign(new Error('old schema'),{code:'ER_BAD_FIELD_ERROR'});
+    if(sql.startsWith('ALTER')) throw Object.assign(new Error('other process added it'),{code:'ER_DUP_FIELDNAME'});
+  }};
+  await initializeRaunaechteWelcome(db);
+  assert.equal(calls.length,3);
+  assert.match(calls[2], /ADD COLUMN first_name VARCHAR\(60\) NULL/);
+  assert.doesNotMatch(calls.join(' '), /UPDATE\s+raunaechte_deliveries|DROP|DELETE/i);
 });
