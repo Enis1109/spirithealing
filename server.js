@@ -278,22 +278,6 @@ const submissionLimiter = rateLimit({
     message: { ok: false, error: "rate_limit" },
 });
 
-app.post("/api/raunaechte/register", submissionLimiter, sameOriginOnly, async (request, response) => {
-    response.set("Cache-Control", "no-store");
-    try {
-        if (!await raunaechteFreeWelcomeConfig()) {
-            return response.status(503).json({ ok: false, error: "registration_unavailable" });
-        }
-        if (!await recordRaunaechteFreeSignup(database, request.body)) {
-            return response.status(400).json({ ok: false, error: "invalid_email" });
-        }
-        return response.status(202).json({ ok: true });
-    } catch {
-        console.error("Raunächte: free registration unavailable");
-        return response.status(503).json({ ok: false, error: "registration_unavailable" });
-    }
-});
-
 const authenticationLimiter = rateLimit({
     windowMs: 15 * 60 * 1000,
     limit: 12,
@@ -329,6 +313,22 @@ const measurementRevokeLimiter = rateLimit({
 });
 
 const { sameOriginOnly, adminSameOriginOnly } = createRequestOrigins(productionOrigin);
+
+app.post("/api/raunaechte/register", submissionLimiter, sameOriginOnly, async (request, response) => {
+    response.set("Cache-Control", "no-store");
+    try {
+        if (!await raunaechteFreeWelcomeConfig()) {
+            return response.status(503).json({ ok: false, error: "registration_unavailable" });
+        }
+        if (!await recordRaunaechteFreeSignup(database, request.body)) {
+            return response.status(400).json({ ok: false, error: "invalid_email" });
+        }
+        return response.status(202).json({ ok: true });
+    } catch {
+        console.error("Raunächte: free registration unavailable");
+        return response.status(503).json({ ok: false, error: "registration_unavailable" });
+    }
+});
 
 const getAdminMember = async (request, response) => {
     const member = await getMemberFromRequest(request);
@@ -1984,7 +1984,7 @@ const initializeServices = async () => {
     memberWiedergeburtPath = meditations.wiedergeburt;
     memberIchBinLichtPath = meditations.ichBinLicht;
     await initializeDatabase();
-    if (berlinWebhookSettings.enabled && berlinWebhookSettings.expectedLive) {
+    if (raunaechteFreeWelcomeConfig() || (berlinWebhookSettings.enabled && berlinWebhookSettings.expectedLive)) {
         await initializeRaunaechteWelcome(database);
         startRaunaechteWelcomeWorker(database, sendRaunaechteWelcome);
     }
