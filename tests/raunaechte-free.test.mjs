@@ -1,23 +1,24 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { raunaechteSignupBody } from '../shared/raunaechteAttribution.js';
 import { deliverRaunaechteWelcomes, recordRaunaechteFreeSignup, raunaechteFreeWelcomeConfig, raunaechteFreeWelcomeCopy, listRaunaechteFunnelRecipients, initializeRaunaechteWelcome } from '../server/raunaechteWelcome.js';
 
 test('normalizes emails and uses one free key across repeated submissions', async () => {
   const rows = new Map();
-  const db = { execute: async (sql, [id, email, firstName, lookup]) => {
+  const db = { execute: async (sql, [id, email, firstName, source, lookup]) => {
     assert.match(sql, /ON DUPLICATE KEY/u);
     assert.equal(lookup, email);
-    if (!rows.has(id)) rows.set(id, { email, firstName });
+    if (!rows.has(id)) rows.set(id, { email, firstName, source });
     return [{ affectedRows: 1 }];
   } };
   assert.equal(await recordRaunaechteFreeSignup(db, {email:'invalid'}), false);
   assert.equal(await recordRaunaechteFreeSignup(db, {email:'name,<other@example.org>'}), false);
   assert.equal(await recordRaunaechteFreeSignup(db, { email:'robot@example.org', website:'filled' }), true);
   assert.equal(rows.size, 0);
-  await recordRaunaechteFreeSignup(db, {email:' Person@Example.org ', firstName:' Şule '});
-  await recordRaunaechteFreeSignup(db, {email:'person@example.org', firstName:'Ignored duplicate'});
-  assert.deepEqual([...rows.values()], [{ email:'person@example.org', firstName:'Şule' }]);
+  await recordRaunaechteFreeSignup(db, {email:' Person@Example.org ', firstName:' Şule ', source:' Instagram '});
+  await recordRaunaechteFreeSignup(db, {email:'person@example.org', firstName:'Ignored duplicate', source:'facebook'});
+  assert.deepEqual([...rows.values()], [{ email:'person@example.org', firstName:'Şule', source:'instagram' }]);
   assert.match([...rows.keys()][0], /^free_[a-f0-9]{64}$/u);
 });
 
@@ -100,7 +101,27 @@ test('first-name migration is additive and idempotent, including a startup race'
     if(sql.startsWith('ALTER')) throw Object.assign(new Error('other process added it'),{code:'ER_DUP_FIELDNAME'});
   }};
   await initializeRaunaechteWelcome(db);
-  assert.equal(calls.length,3);
+  assert.equal(calls.length,5);
   assert.match(calls[2], /ADD COLUMN first_name VARCHAR\(60\) NULL/);
+  assert.match(calls[4], /ADD COLUMN signup_source VARCHAR\(16\) NULL/);
   assert.doesNotMatch(calls.join(' '), /UPDATE\s+raunaechte_deliveries|DROP|DELETE/i);
+});
+
+
+test('channel attribution captures only one allowlisted utm_source; direct visit stays unknown', async () => {
+  const fields = new Map([['email','person@example.org'],['firstName','Ana']]);
+  const seen = [];
+  const db = {execute:async (_sql, params) => {seen.push(params[3]);return [{affectedRows:1}];}};
+  for(const channel of ['instagram','facebook','whatsapp','telegram','tiktok','youtube','newsletter']){
+    const body = raunaechteSignupBody(fields, '?utm_source='+channel+'&utm_campaign=ignored');
+    assert.equal(body.source,channel);
+    await recordRaunaechteFreeSignup(db,body);
+  }
+  for(const q of ['', '?utm_source=unlisted', '?utm_source=instagram&utm_source=whatsapp', '?source=youtube']){
+    const body = raunaechteSignupBody(fields,q);
+    assert.equal(body.source,undefined);
+    await recordRaunaechteFreeSignup(db,body);
+  }
+  await recordRaunaechteFreeSignup(db,{email:'person@example.org',source:'https://example.invalid'});
+  assert.deepEqual(seen, ['instagram','facebook','whatsapp','telegram','tiktok','youtube','newsletter',null,null,null,null,null]);
 });

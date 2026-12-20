@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto';
+import { raunaechteSignupSource } from '../shared/raunaechteAttribution.js';
 import { raunaechteOfferEndsAt } from '../shared/raunaechteOffer.js';
 
 const program = 'raunaechte_welcome_2026_27';
@@ -26,6 +27,7 @@ export async function initializeRaunaechteWelcome(db) {
     stripe_id VARCHAR(128) PRIMARY KEY,
     email VARCHAR(254) NOT NULL,
     first_name VARCHAR(60) NULL,
+    signup_source VARCHAR(16) NULL,
     invoice_url VARCHAR(2048) NULL,
     created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
     welcome_status VARCHAR(20) NOT NULL DEFAULT 'pending',
@@ -42,6 +44,16 @@ export async function initializeRaunaechteWelcome(db) {
       await db.execute('ALTER TABLE raunaechte_deliveries ADD COLUMN first_name VARCHAR(60) NULL');
     } catch (migrationError) {
       // More than one HTTP process may check the schema at the same time.
+      if (migrationError?.code !== 'ER_DUP_FIELDNAME') throw migrationError;
+    }
+  }
+  try {
+    await db.execute('SELECT signup_source FROM raunaechte_deliveries LIMIT 0');
+  } catch (error) {
+    if (error?.code !== 'ER_BAD_FIELD_ERROR') throw error;
+    try {
+      await db.execute('ALTER TABLE raunaechte_deliveries ADD COLUMN signup_source VARCHAR(16) NULL');
+    } catch (migrationError) {
       if (migrationError?.code !== 'ER_DUP_FIELDNAME') throw migrationError;
     }
   }
@@ -99,12 +111,13 @@ export async function recordRaunaechteFreeSignup(db, body) {
   // Honeypot: acknowledge scripted submissions without saving or sending anything.
   if (body.website) return true;
   const firstName = cleanFirstName(body.firstName);
+  const source = raunaechteSignupSource(body.source);
   const id = 'free_' + createHash('sha256').update(email).digest('hex');
   // Keep invoices and prior registrations intact. The existing unique key also deduplicates concurrent free signups.
-  await db.execute(`INSERT INTO raunaechte_deliveries (stripe_id, email, first_name, invoice_url)
-    SELECT ?, ?, ?, NULL WHERE NOT EXISTS (
+  await db.execute(`INSERT INTO raunaechte_deliveries (stripe_id, email, first_name, signup_source, invoice_url)
+    SELECT ?, ?, ?, ?, NULL WHERE NOT EXISTS (
       SELECT 1 FROM raunaechte_deliveries WHERE email = ? AND invoice_url IS NULL
-    ) ON DUPLICATE KEY UPDATE stripe_id = stripe_id`, [id, email, firstName, email]);
+    ) ON DUPLICATE KEY UPDATE stripe_id = stripe_id`, [id, email, firstName, source, email]);
   return true;
 }
 
