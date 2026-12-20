@@ -32,7 +32,7 @@ export const ReplayPopup = () => {
             <div className="bf-grid">
                 <article className="bf-raun">
                     <img src="/rauhnaechte-spirit-healing.png" alt="Sabine und Selcan im Kerzenlicht" className="bf-photo"/>
-                    <div className="bf-raun-copy"><p className="bf-kicker">23. Dezember – 6. Januar</p><h3>Was möchtest du 2027<br/><em>in die Welt bringen?</em></h3><p>Unsere gemeinsame Rauhnachtsbegleitung.</p><p className="bf-price">88 € <del>111 €</del></p><Link to="/rauhnaechte" onClick={close} className="bf-button bf-gold">Rauhnächte entdecken<ArrowUpRight size={20} aria-hidden="true"/></Link></div>
+                    <div className="bf-raun-copy"><p className="bf-kicker">23. Dezember – 6. Januar</p><h3>Was möchtest du 2027<br/><em>in die Welt bringen?</em></h3><p>Unsere gemeinsame Rauhnachtsbegleitung.</p><p className="bf-price">Unser Geschenk: kostenlose Teilnahme</p><Link to="/rauhnaechte" onClick={close} className="bf-button bf-gold">Rauhnächte entdecken<ArrowUpRight size={20} aria-hidden="true"/></Link></div>
                 </article>
                 <article className="bf-session"><p className="bf-kicker">Dein Anliegen. Unser gemeinsamer Raum.</p><p className="bf-discount">−30<span>%</span></p><h3>Für deine<br/>nächste Sitzung.</h3><p>Einzelsitzungen mit Sabine oder Selcan und gemeinsame Sitzungen mit uns beiden.</p><p className="bf-later">Jetzt buchen. Deinen Termin auch für später wählen.</p><Link to="/prices#black-friday" onClick={close} className="bf-button bf-teal">Sitzung & Gutschein wählen<ArrowUpRight size={20} aria-hidden="true"/></Link></article>
             </div>

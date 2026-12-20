@@ -98,7 +98,7 @@ test("adds truthful structured data for the main offers", () => {
 test("places route-specific SEO in the initial HTML response", () => {
   const shell = fs.readFileSync(new URL("../index.html", import.meta.url), "utf8")
   const rauhnaechte = injectSeoIntoDocument(shell, "/rauhnaechte")
-  assert.match(rauhnaechte, /<title>Raunächte 2026\/27 für dein Vorhaben \| Spirit Healing<\/title>/u)
+  assert.match(rauhnaechte, /<title>Kostenlose Raunächte 2026\/27 mit Selcan &amp; Sabine \| Spirit Healing<\/title>/u)
   assert.match(rauhnaechte, /rel="canonical" href="https:\/\/spirit-healing\.tr\/rauhnaechte"/u)
   assert.match(rauhnaechte, /property="og:image" content="https:\/\/spirit-healing\.tr\/rauhnaechte-spirit-healing\.png"/u)
   assert.match(rauhnaechte, /data-spirit-healing-seo="true"/u)

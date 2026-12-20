@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { raunaechteOfferEndsAt } from '../shared/raunaechteOffer.js';
 
 const program = 'raunaechte_welcome_2026_27';
@@ -72,6 +73,65 @@ function stripeInvoiceUrl(value) {
   }
 }
 
+export async function recordRaunaechteFreeSignup(db, body) {
+  const email = typeof body?.email === 'string' ? body.email.trim().toLowerCase() : '';
+  if (!email || email.length > 254
+      || !/^[a-z0-9!#$%&'*+/=?^_{}|~-]+(?:\.[a-z0-9!#$%&'*+/=?^_{}|~-]+)*@(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.)+[a-z0-9](?:[a-z0-9-]*[a-z0-9])?$/i.test(email)) return false;
+  // Honeypot: acknowledge scripted submissions without saving or sending anything.
+  if (body.website) return true;
+  const id = 'free_' + createHash('sha256').update(email).digest('hex');
+  // Keep invoices and prior registrations intact. The existing unique key also deduplicates concurrent free signups.
+  await db.execute(`INSERT INTO raunaechte_deliveries (stripe_id, email, invoice_url)
+    SELECT ?, ?, NULL WHERE NOT EXISTS (
+      SELECT 1 FROM raunaechte_deliveries WHERE email = ? AND invoice_url IS NULL
+    ) ON DUPLICATE KEY UPDATE stripe_id = stripe_id`, [id, email, email]);
+  return true;
+}
+
+// This roster contains programme registrations only, independent of any newsletter.
+export async function listRaunaechteFunnelRecipients(db) {
+  const [rows] = await db.execute('SELECT LOWER(TRIM(email)) AS email FROM raunaechte_deliveries GROUP BY LOWER(TRIM(email)) ORDER BY MIN(created_at), email');
+  return rows.map(row => row.email);
+}
+
+export function raunaechteFreeWelcomeConfig(env = process.env) {
+  if (env.RAUNAECHTE_FREE_SIGNUP_ENABLED !== 'true') return null;
+  try {
+    const zoom = new URL(env.RAUNAECHTE_ZOOM_URL);
+    if (zoom.protocol !== 'https:' || !/(^|\.)zoom\.us$/i.test(zoom.hostname)
+        || zoom.username || zoom.password || !/^\/j\/\d+\/?$/.test(zoom.pathname)) return null;
+    return { zoomUrl: zoom.href };
+  } catch {
+    return null;
+  }
+}
+
+export function raunaechteFreeWelcomeCopy({ zoomUrl }, now = Date.now()) {
+  const openingOver = now >= Date.parse('2026-12-23T19:15:00Z');
+  const workbookDayOver = now >= Date.parse('2026-12-23T23:00:00Z');
+  const start = openingOver
+    ? 'Beim Auftakt am 23. Dezember haben wir auf das alte Jahr geschaut und unsere Wünsche für das neue Jahr aufgeschrieben.'
+    : 'Am 23. Dezember nehmen wir uns zum Auftakt gemeinsam Zeit, auf das alte Jahr zu schauen und unsere Wünsche für das neue Jahr aufzuschreiben.';
+  const preparation = openingOver
+    ? 'Für das Ritual könnt ihr euch 13 kleine Zettel und einen Stift bereitlegen. Wenn ihr mögt, stellt eine Kerze dazu.'
+    : 'Legt euch für den Abend bitte 13 kleine Zettel und einen Stift bereit. Wenn ihr mögt, stellt eine Kerze dazu.';
+  const workbook = workbookDayOver
+    ? 'Das Workbook gehört zu einer eigenen E-Mail und ist hier nicht angehängt.'
+    : 'Das Workbook bekommt ihr am 23. Dezember in einer eigenen E-Mail.';
+  const times = openingOver
+    ? 'Die weiteren Live-Abende sind am 30. Dezember und am 6. Januar, jeweils um 19 Uhr deutscher Zeit / 21 Uhr in der Türkei. Für beide Abende könnt ihr denselben Link nutzen: Zum Zoom-Raum.'
+    : 'Wir sehen uns am 23. und 30. Dezember und am 6. Januar, jeweils um 19 Uhr deutscher Zeit / 21 Uhr in der Türkei. Für alle drei Abende könnt ihr denselben Link nutzen: Zum Zoom-Raum.';
+  return {
+    subject: 'Willkommen zu unseren Raunächten',
+    zoomUrl,
+    text: ['Ihr Lieben,',
+      'schön, dass ihr dabei seid. Die Raunächte sind unser Geschenk an euch für das gemeinsame Jahr. ' + start,
+      preparation + ' ' + workbook,
+      times,
+      'Von Herzen\nSelcan & Sabine'].join('\n\n'),
+  };
+}
+
 export function raunaechteWelcomeCopy() {
   return {
     subject: 'Von Herzen willkommen zu deinen Raunächten',
@@ -101,14 +161,18 @@ function raunaechteInvoiceCopy(invoiceUrl) {
   };
 }
 
-export async function deliverRaunaechteWelcomes(db, sendMail) {
+export async function deliverRaunaechteWelcomes(db, sendMail, getFreeConfig = raunaechteFreeWelcomeConfig) {
+  const freeConfig = await getFreeConfig();
   const [rows] = await db.execute(`SELECT stripe_id, email, invoice_url, welcome_attempts
     FROM raunaechte_deliveries
     WHERE welcome_status = 'pending'
+      AND (LEFT(stripe_id, 5) <> 'free_' OR ? = 1)
       AND (welcome_attempts = 0 OR welcome_updated_at < CURRENT_TIMESTAMP - INTERVAL 2 MINUTE)
-    ORDER BY created_at LIMIT 8`);
+    ORDER BY created_at LIMIT 8`, [freeConfig ? 1 : 0]);
   for (const row of rows) {
     const id = row.stripe_id;
+    const isFree = id.startsWith('free_');
+    if (isFree && !freeConfig) continue;
     const [claim] = await db.execute(`UPDATE raunaechte_deliveries
       SET welcome_status = 'sending', welcome_attempts = welcome_attempts + 1
       WHERE stripe_id = ? AND welcome_status = 'pending' AND welcome_attempts = ?`,
@@ -117,7 +181,7 @@ export async function deliverRaunaechteWelcomes(db, sendMail) {
 
     let status = 'sent';
     try {
-      const copy = row.invoice_url ? raunaechteInvoiceCopy(row.invoice_url) : raunaechteWelcomeCopy();
+      const copy = row.invoice_url ? raunaechteInvoiceCopy(row.invoice_url) : isFree ? raunaechteFreeWelcomeCopy(freeConfig) : raunaechteWelcomeCopy();
       await sendMail({ ...copy, email: row.email, messageId: `<raunaechte-${id}@spirit-healing.tr>` });
     } catch (error) {
       // Retry only failures known to precede handoff. An ambiguous SMTP result must not produce a duplicate.
