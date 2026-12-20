@@ -46,9 +46,6 @@ test("open programme conversation phase does not publish an unconfirmed live sch
     assert.match(phase.title, /Gesprächsphase/);
     assert.doesNotMatch(phase.detail, /Matrix-Gespräche/);
     assert.match(phase.detail, /kostenfrei/);
-    const rauhnaechte = publicEvents.find(event => event.id === "rauhnaechte");
-    assert.equal(rauhnaechte.date, "2026-12-23");
-    assert.equal(rauhnaechte.lastDate, "2027-01-06");
 });
 test("workbook and photo exist; approved Vimeo recording uses privacy mode", () => {
     assert.equal(readFileSync(new URL(`../public${replayFunnel.workbook}`, import.meta.url)).subarray(0, 5).toString(), "%PDF-");
@@ -84,4 +81,22 @@ test("new event initializes disabled and does not expose Zoom credentials", asyn
     const info = await service.publicInfo(new Date("2026-10-07T10:00Z"));
     assert.equal(info.ready, false); assert.equal(info.joinUrl, undefined); assert.equal(info.passcode, undefined);
     await assert.rejects(() => service.register({}, new Date("2026-10-07T10:00Z")), { code: "closed" });
+});
+
+
+test("shows each Raunächte live only on its actual date", () => {
+    const ids = ["rauhnaechte-auftakt", "rauhnaechte-zwischenreflexion", "rauhnaechte-abschluss"];
+    const dates = ["2026-12-23", "2026-12-30", "2027-01-06"];
+    const raunaechte = events => events.filter(event => event.id.startsWith("rauhnaechte"));
+    assert.deepEqual(raunaechte(eventsInMonth("2026-12")).map(event => event.id), ids.slice(0, 2));
+    assert.deepEqual(raunaechte(eventsInMonth("2027-01")).map(event => event.id), ids.slice(2));
+    for (const [index, date] of dates.entries()) {
+        const found = raunaechte(eventsOnDay(date));
+        assert.deepEqual(found.map(event => event.id), [ids[index]]);
+        assert.equal(found[0].time, "19:00");
+        assert.equal(found[0].href, "/rauhnaechte#rauhnaechte-buchen");
+        assert.match(found[0].detail, /Link erhältst du nach der kostenlosen Anmeldung per E-Mail/);
+    }
+    assert.equal(raunaechte(eventsOnDay("2026-12-24")).length, 0);
+    assert.equal(raunaechte(eventsOnDay("2027-01-05")).length, 0);
 });

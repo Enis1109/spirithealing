@@ -28,7 +28,17 @@ export const publicEvents = [
     { id: "november-17-recording", date: "2026-11-17", time: "20:00", title: "Wie bleibe ich bei mir, wenn mir jemand wichtig ist?", detail: "Aufzeichnung im kostenlosen Mitgliederbereich", href: "/mitglieder?tab=library&media=bei-mir-bleiben-vortrag-2026-11-17", replay: true },
     { id: "onboarding", date: "2026-10-21", title: "Gesprächsphase zum 13-Wochen-Programm", detail: "Seit dem 21. Oktober führen wir persönliche Kennenlerngespräche. Jetzt kostenfrei und unverbindlich kennenlernen; der Programmstart wird bekannt gegeben.", href: "/13-wochen-programm#teilnahme", action: "Kostenfreies Kennenlernen ansehen" },
     ...programLiveEvents,
-    { id: "rauhnaechte", date: "2026-12-23", lastDate: "2027-01-06", title: "Rauhnächte mit Sabine & Selcan", detail: "23. Dezember 2026 bis 6. Januar 2027", href: "/rauhnaechte" },
+    ...[
+        { id: "rauhnaechte-auftakt", date: "2026-12-23", title: "Raunächte · Auftakt", text: "Gemeinsamer Auftakt mit Selcan & Sabine und Vorbereitung der 13 Wünsche." },
+        { id: "rauhnaechte-zwischenreflexion", date: "2026-12-30", title: "Raunächte · Zwischenreflexion", text: "Selcan & Sabine begleiten dich in einer gemeinsamen Reflexion der ersten Nächte." },
+        { id: "rauhnaechte-abschluss", date: "2027-01-06", title: "Raunächte · Abschluss", text: "Mit Selcan & Sabine öffnest du den 13. Wunsch und findest deine Jahresessenz." },
+    ].map(({ text, ...event }) => ({
+        ...event,
+        time: "19:00",
+        detail: text + " Online über Zoom. Den Link erhältst du nach der kostenlosen Anmeldung per E-Mail.",
+        href: "/rauhnaechte#rauhnaechte-buchen",
+        action: "Kostenlos anmelden",
+    })),
 ];
 const weeklyGroupOnDay = day => new Date(`${day}T12:00:00Z`).getUTCDay() === 0 ? [{
     id: `experience-${day}`, date: day, time: "19:00–21:30", title: "Erfahrungsgruppe",
