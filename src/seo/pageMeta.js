@@ -121,8 +121,8 @@ export const pageMeta = {
       noindex: true,
     },
     "/rauhnaechte": {
-      title: "Raunächte 2026/27 für dein Vorhaben | Spirit Healing",
-      description: "Nutze die zwölf Nächte zwischen den Jahren, um deinem Vorhaben für 2027 eine Richtung zu geben. Mit Meditationen, Workbook und drei Live-Abenden.",
+      title: "Kostenlose Raunächte 2026/27 mit Selcan & Sabine | Spirit Healing",
+      description: "Unser Geschenk für das gemeinsame Jahr: kostenlose Raunächte mit zwölf geführten Meditationen, einem Workbook und drei Online-Abenden.",
       ...rauhnaechteImage,
       contentLanguage: "de",
     },
@@ -199,8 +199,8 @@ export const pageMeta = {
       noindex: true,
     },
     "/rauhnaechte": {
-      title: "Raunächte 2026/27 für dein Vorhaben | Spirit Healing",
-      description: "Nutze die zwölf Nächte zwischen den Jahren, um deinem Vorhaben für 2027 eine Richtung zu geben. Mit Meditationen, Workbook und drei Live-Abenden.",
+      title: "Kostenlose Raunächte 2026/27 mit Selcan & Sabine | Spirit Healing",
+      description: "Unser Geschenk für das gemeinsame Jahr: kostenlose Raunächte mit zwölf geführten Meditationen, einem Workbook und drei Online-Abenden.",
       ...rauhnaechteImage,
       contentLanguage: "de",
     },

@@ -177,7 +177,7 @@ import { injectSeoIntoDocument } from "./server/frontendSeo.js";
 import { initializeBerlinMeasurement, recordMeasurement, startBerlinMeasurementCleanup,
     berlinMeasurementSummary } from "./server/berlinMeasurement.js";
 import { berlinWebhookConfig, registerBerlinWebhook } from "./server/berlinWebhook.js";
-import { initializeRaunaechteWelcome, raunaechteCheckoutFor, recordRaunaechtePurchase, startRaunaechteWelcomeWorker } from "./server/raunaechteWelcome.js";
+import { initializeRaunaechteWelcome, raunaechteFreeWelcomeConfig, recordRaunaechteFreeSignup, recordRaunaechtePurchase, startRaunaechteWelcomeWorker } from "./server/raunaechteWelcome.js";
 import { eraseBerlinPayment, berlinPaymentHash } from "./server/berlinErasure.js";
 import { registerConsent, revokeConsent } from "./server/berlinConsent.js";
 import { initializeConstellationAvailability, getConstellationAvailability } from "./server/constellationAvailability.js";
@@ -248,14 +248,10 @@ registerBerlinWebhook(app, { db: database, config: berlinWebhookSettings,
 // requests before decompression; do not weaken limits or run a broad package update.
 app.use(express.json({ limit: "64kb", type: "application/json", inflate: false }));
 
-app.get("/api/raunaechte/checkout", async (request, response) => {
+// Retain compatibility for bookmarks, without sending visitors to a paid checkout.
+app.get("/api/raunaechte/checkout", (_request, response) => {
     response.set("Cache-Control", "no-store");
-    await startupPromise;
-    if (startupError || !berlinWebhookSettings.enabled || !berlinWebhookSettings.expectedLive) {
-        return response.status(503).type("text/plain").send("Die Buchung ist gerade nicht erreichbar. Bitte versuche es in ein paar Minuten erneut.");
-    }
-    const checkout = raunaechteCheckoutFor({ price: request.query.preis });
-    return response.redirect(303, checkout || "/rauhnaechte#rauhnaechte-buchen");
+    return response.redirect(303, "/rauhnaechte#rauhnaechte-buchen");
 });
 
 app.get("/robots.txt", (_request, response) => {
@@ -280,6 +276,22 @@ const submissionLimiter = rateLimit({
     standardHeaders: "draft-8",
     legacyHeaders: false,
     message: { ok: false, error: "rate_limit" },
+});
+
+app.post("/api/raunaechte/register", submissionLimiter, sameOriginOnly, async (request, response) => {
+    response.set("Cache-Control", "no-store");
+    try {
+        if (!await raunaechteFreeWelcomeConfig()) {
+            return response.status(503).json({ ok: false, error: "registration_unavailable" });
+        }
+        if (!await recordRaunaechteFreeSignup(database, request.body)) {
+            return response.status(400).json({ ok: false, error: "invalid_email" });
+        }
+        return response.status(202).json({ ok: true });
+    } catch {
+        console.error("Raunächte: free registration unavailable");
+        return response.status(503).json({ ok: false, error: "registration_unavailable" });
+    }
 });
 
 const authenticationLimiter = rateLimit({

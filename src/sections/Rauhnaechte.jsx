@@ -2,10 +2,6 @@ import { useEffect, useRef, useState } from "react"
 import { Link } from "react-router-dom"
 import { ArrowDown, ArrowRight, ArrowUpRight, BookOpen, CalendarDays, Check, Facebook, Headphones, Instagram, MoonStar, PanelsTopLeft, Video, Youtube } from "lucide-react"
 import { contactOfferUrl } from "../lib/contactOffers.js"
-import { raunaechteOfferEndsAt as offerEnds } from "../../shared/raunaechteOffer.js"
-
-const standardPrice = 111
-const launchPrice = 88
 const websitePrice = 600
 const socialProfiles = [
   [TikTokIcon, "TikTok", "https://www.tiktok.com/@spirit4healing"],
@@ -20,28 +16,6 @@ function TikTokIcon({ size, ...props }) {
       <path d="M12.525.02c1.31-.02 2.61-.01 3.91-.02.08 1.53.63 3.09 1.75 4.17 1.12 1.11 2.7 1.62 4.24 1.79v4.03c-1.44-.05-2.89-.35-4.2-.97-.57-.26-1.1-.59-1.62-.93-.01 2.92.01 5.84-.02 8.75-.08 1.4-.54 2.79-1.35 3.94-1.31 1.92-3.58 3.17-5.91 3.21-1.43.08-2.86-.31-4.08-1.03-2.02-1.19-3.44-3.37-3.65-5.71-.02-.5-.03-1-.01-1.49.18-1.9 1.12-3.72 2.58-4.96 1.66-1.44 3.98-2.13 6.15-1.72.02 1.48-.04 2.96-.04 4.44-.99-.32-2.15-.23-3.02.37-.63.41-1.11 1.04-1.36 1.75-.21.51-.15 1.07-.14 1.61.24 1.64 1.82 3.02 3.5 2.87 1.12-.01 2.19-.66 2.77-1.61.19-.33.4-.67.41-1.06.1-1.79.06-3.57.07-5.36.01-4.03-.01-8.05.02-12.07z" />
     </svg>
   )
-}
-
-function checkoutFor(offerActive) {
-  return `/api/raunaechte/checkout?preis=${offerActive ? launchPrice : standardPrice}`
-}
-
-function useLaunchClock() {
-  const [remainingMs, setRemainingMs] = useState(() => Math.max(0, offerEnds - Date.now()))
-  const active = remainingMs > 0
-  useEffect(() => {
-    if (!active) return undefined
-    const refresh = () => setRemainingMs(Math.max(0, offerEnds - Date.now()))
-    const interval = window.setInterval(refresh, 1000)
-    window.addEventListener("focus", refresh)
-    window.addEventListener("pageshow", refresh)
-    return () => {
-      window.clearInterval(interval)
-      window.removeEventListener("focus", refresh)
-      window.removeEventListener("pageshow", refresh)
-    }
-  }, [active])
-  return [remainingMs, setRemainingMs]
 }
 
 function bindRaunFlight(root) {
@@ -81,7 +55,7 @@ const meetings = [
 
 const included = [
   [Headphones, "Zwölf Meditationen per E-Mail", "Vom 25. Dezember bis 5. Januar bekommst du jeden Abend eine geführte Meditation und einen kurzen Begleittext von uns."],
-  [BookOpen, "Dein Raunächte-Workbook als PDF", "Du erhältst es per E-Mail zum Download. Für jede der zwölf Nächte gibt es eine Doppelseite mit einer Aufgabe für den Abend und Platz für deine Wahrnehmungen, Träume und Fragen."],
+  [BookOpen, "Dein Raunächte-Workbook als PDF", "Du erhältst es am 23. Dezember in einer eigenen E-Mail zum Download. Für jede der zwölf Nächte gibt es eine Doppelseite mit einer Aufgabe für den Abend und Platz für deine Wahrnehmungen, Träume und Fragen."],
   [MoonStar, "Das Ritual der 13 Wünsche", "In jeder Nacht öffnest du einen Wunsch und hältst ihn beim passenden Monat fest. Aus dem letzten Wunsch formulierst du am Abschlussabend deine Jahresessenz."],
   [Video, "Drei Live-Abende mit Meditation", "Wir meditieren gemeinsam bei der Eröffnung, bei der Zwischenreflexion und am Abschlussabend."],
 ]
@@ -140,46 +114,49 @@ const heroMotion = `
   }
 `
 
-function Countdown({ remainingMs }) {
-  const seconds = Math.max(0, Math.ceil(remainingMs / 1000))
-  const units = [
-    ["Tage", Math.floor(seconds / 86400)],
-    ["Std.", Math.floor(seconds / 3600) % 24],
-    ["Min.", Math.floor(seconds / 60) % 60],
-    ["Sek.", seconds % 60],
-  ]
+function FreeRegistration() {
+  const inFlight = useRef(false)
+  const [status, setStatus] = useState("idle")
+
+  async function register(event) {
+    event.preventDefault()
+    if (inFlight.current || status === "success") return
+    const fields = new FormData(event.currentTarget)
+    inFlight.current = true
+    setStatus("sending")
+    try {
+      const response = await fetch("/api/raunaechte/register", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email: fields.get("email"), website: fields.get("website") }),
+      })
+      if (!response.ok || !(await response.json()).ok) throw new Error("signup_failed")
+      setStatus("success")
+    } catch {
+      setStatus("error")
+    } finally {
+      inFlight.current = false
+    }
+  }
+
+  if (status === "success") {
+    return <p role="status" className="mt-6 rounded-xl bg-[#e9f0e7] p-4 font-semibold">Danke für deine Anmeldung. Schau in dein E-Mail-Postfach, auch in den Spam-Ordner.</p>
+  }
 
   return (
-    <div className="grid w-fit grid-cols-4 gap-1.5" role="timer" aria-label="Zeit bis zum Ende des Aktionspreises" data-raun-countdown={offerEnds}>
-      {units.map(([label, value]) => (
-        <div key={label} className="min-w-[3rem] rounded-lg bg-[#e9f0e7] px-2 py-1.5 text-center sm:min-w-[3.35rem]">
-          <strong data-raun-unit className="block text-lg font-bold leading-none tabular-nums text-[#163d35]">{String(value).padStart(2, "0")}</strong>
-          <span className="mt-0.5 block text-[0.64rem] font-semibold uppercase tracking-wide text-[#49625b]">{label}</span>
-        </div>
-      ))}
-    </div>
+    <form onSubmit={register} className="mt-auto space-y-3">
+      <label className="block text-sm font-bold" htmlFor="raun-email">Deine E-Mail-Adresse</label>
+      <input id="raun-email" type="email" name="email" autoComplete="email" maxLength={254} required className="min-h-12 w-full rounded-xl border border-[#9bae9f] bg-white px-4 py-3 text-base focus:outline-2 focus:outline-offset-2 focus:outline-[#164942]" />
+      <div hidden aria-hidden="true"><input name="website" type="text" tabIndex={-1} autoComplete="off" /></div>
+      <p className="text-xs leading-5 text-[#49625b]">Wir nutzen deine E-Mail-Adresse für deine Teilnahme an den Raunächten. <Link to="/datenschutz" className="font-semibold underline">Datenschutz</Link></p>
+      <button type="submit" className={primary} disabled={status === "sending"}>{status === "sending" ? "Anmeldung läuft …" : "Kostenlos anmelden"} <ArrowRight size={17} aria-hidden="true" /></button>
+      {status === "error" && <p role="alert" className="text-sm font-semibold text-[#842f2f]">Die Anmeldung ist gerade nicht möglich. Bitte versuche es in ein paar Minuten erneut.</p>}
+    </form>
   )
-}
-
-function Price({ offerActive, remainingMs, compact = false }) {
-  return offerActive ? (
-    <div>
-      <p className="text-xs font-bold uppercase tracking-[0.17em] text-[#765820]">Verlängert bis Cyber Monday</p>
-      <div className="mt-2 flex flex-wrap items-baseline gap-x-4 gap-y-1">
-        <p className={`${compact ? "text-4xl" : "text-6xl"} font-serif font-semibold leading-none`}>{launchPrice} €</p>
-        <s className={`${compact ? "text-2xl" : "text-4xl"} font-serif font-semibold leading-none text-[#49625b] decoration-[#9c7335] decoration-2`}>{standardPrice} €</s>
-      </div>
-      <div className="mt-3"><Countdown remainingMs={remainingMs} /></div>
-      <p className="mt-2 text-xs leading-5 text-[#49625b]">Aktionspreis bis Montag, 30.11.2026, 23:59 Uhr deutscher Zeit.</p>
-    </div>
-  ) : <p className={`${compact ? "text-3xl" : "text-6xl"} font-serif font-semibold leading-none`}>{standardPrice} €</p>
 }
 
 export function Rauhnaechte() {
   const page = useRef(null)
-  const [remainingMs, setRemainingMs] = useLaunchClock()
-  const offerActive = remainingMs > 0
-  const checkout = checkoutFor(offerActive)
   const contact = contactOfferUrl("raunachtWebsite")
   useEffect(() => bindRaunFlight(page.current), [])
 
@@ -199,21 +176,20 @@ export function Rauhnaechte() {
             <a href="#programm" className="hover:underline">Programm</a>
             <a href="#workbook" className="hover:underline">Workbook</a>
           </nav>
-          <a href="#rauhnaechte-buchen" className={`${primary} shrink-0 !px-4 sm:!px-6`}>Zur Buchung <ArrowUpRight size={15} aria-hidden="true" /></a>
+          <a href="#rauhnaechte-buchen" className={`${primary} shrink-0 !px-4 sm:!px-6`}>Kostenlos anmelden <ArrowUpRight size={15} aria-hidden="true" /></a>
         </div>
       </header>
 
       <section id="inhalt" className="relative isolate overflow-hidden border-b border-[#e7dfce] bg-[radial-gradient(ellipse_at_top_left,#fffdf8_30%,#f3ead7_100%)]">
         <div className={`${width} grid items-center gap-12 pb-16 pt-12 md:pb-22 lg:grid-cols-[1.03fr_.97fr] lg:gap-15 lg:pb-24 lg:pt-16`}>
           <div>
-            <p className="flex items-center gap-2 text-xs font-bold uppercase tracking-[0.17em] text-[#715520]"><MoonStar size={17} aria-hidden="true" /> Raunächte 2026/27 mit Sabine und Selcan</p>
-            <h1 className="mt-5 max-w-[46rem] font-serif text-[clamp(2.85rem,6.15vw,5.9rem)] font-medium leading-[0.98] tracking-[-0.052em]">Was möchtest du 2027 <em className="font-normal text-[#407169]">in die Welt bringen?</em></h1>
-            <p className="mt-6 max-w-[35rem] text-[clamp(1.06rem,1.4vw,1.26rem)] leading-relaxed text-[#405d55]">Die Raunächte sind die zwölf Nächte zwischen den Jahren. Das alte Jahr klingt nach und das neue hat seinen Alltag noch vor sich. In diesem Dazwischen kannst du wahrnehmen, was du lange mit dir getragen hast und was durch dich Gestalt annehmen möchte.</p>
-            <p className="mt-3 max-w-[35rem] leading-7 text-[#405d55]">Wir begleiten dich Abend für Abend. Jede Nacht gehört einem Monat. So bekommt dein Vorhaben Zeit, sich zu klären, und du kannst ihm am Abschlussabend einen ersten Schritt geben.</p>
+            <p className="flex items-center gap-2 text-xs font-bold uppercase tracking-[0.17em] text-[#715520]"><MoonStar size={17} aria-hidden="true" /> Raunächte 2026/27 mit Selcan und Sabine</p>
+            <h1 className="mt-5 max-w-[46rem] font-serif text-[clamp(2.85rem,6.15vw,5.9rem)] font-medium leading-[0.98] tracking-[-0.052em]">Raunächte mit Selcan &amp; Sabine <em className="font-normal text-[#407169]">Unser Geschenk für das gemeinsame Jahr.</em></h1>
+            <p className="mt-6 max-w-[35rem] text-[clamp(1.06rem,1.4vw,1.26rem)] leading-relaxed text-[#405d55]">Zum Jahresende möchten wir euch etwas schenken: Zeit für euch und Zeit miteinander. Danke, dass ihr dieses Jahr mit uns unterwegs wart. Unsere gesamte Raunachtsbegleitung ist dieses Jahr kostenlos.</p>
+            <p className="mt-3 max-w-[35rem] leading-7 text-[#405d55]">Was aus diesem Jahr möchtest du mitnehmen? Und was darf zurückbleiben? Wir begleiten dich mit geführten Meditationen und Impulsen zum Nachspüren. Du bist auch willkommen, wenn du die Raunächte zum ersten Mal bewusst erlebst.</p>
             <p className="mt-6 flex items-start gap-2.5 text-sm font-semibold"><CalendarDays size={19} className="shrink-0 text-[#715520]" aria-hidden="true" /> 23. Dezember 2026 bis 6. Januar 2027 · online</p>
-            <div className="mt-6 border-y border-[#d9cdb3] py-4"><Price offerActive={offerActive} remainingMs={remainingMs} compact /></div>
             <div className="mt-6 flex flex-wrap items-center gap-x-6 gap-y-3">
-              <a href="#rauhnaechte-buchen" className={primary}>Bei den Raunächten dabei sein <ArrowRight size={17} aria-hidden="true" /></a>
+              <a href="#rauhnaechte-buchen" className={primary}>Kostenlos zu den Raunächten anmelden <ArrowRight size={17} aria-hidden="true" /></a>
               <a href="#raunaechte-qualitaet" className="inline-flex min-h-12 items-center gap-2 text-sm font-semibold underline-offset-4 hover:underline">Warum gerade die Raunächte? <ArrowDown size={15} aria-hidden="true" /></a>
             </div>
           </div>
@@ -323,7 +299,7 @@ export function Rauhnaechte() {
           <div>
             <p className="mb-3 text-xs font-bold uppercase tracking-[0.17em] text-[#765820]">Schreiben zwischen den Jahren</p>
             <h2 id="workbook-heading" className="max-w-lg font-serif text-[clamp(2.2rem,4.1vw,4.05rem)] leading-[1.02] tracking-[-0.044em]">Dein Workbook für die Raunächte</h2>
-            <p className="mt-4 leading-7 text-[#405d55]">Du erhältst dein Workbook als PDF per E-Mail zum Download. Du kannst es bei Bedarf selbst ausdrucken. Es wird kein gedrucktes Workbook per Post verschickt.</p>
+            <p className="mt-4 leading-7 text-[#405d55]">Du erhältst dein Workbook am 23. Dezember als PDF in einer eigenen E-Mail. Du kannst es bei Bedarf selbst ausdrucken. Es wird kein gedrucktes Workbook per Post verschickt.</p>
             <p className="mt-4 leading-7 text-[#405d55]">Auf der Doppelseite jeder Nacht findest du den Monat, zu dem sie gehört. Dort trägst du deinen gezogenen Wunsch ein, hältst fest, was du gespürt oder geträumt hast, und bearbeitest die Aufgabe für den Abend. Wenn der Monat 2027 beginnt, kannst du den Wunsch und deine Notizen wieder aufschlagen.</p>
             <ul className="mt-5 space-y-2 text-sm leading-6 text-[#405d55]">
               <li className="flex gap-2.5"><Check size={17} className="mt-0.5 shrink-0 text-[#527d63]" aria-hidden="true" /> Rückblick auf 2026 und 13 Wunschzettel zum Ausschneiden</li>
@@ -350,24 +326,15 @@ export function Rauhnaechte() {
 
       <section id="rauhnaechte-buchen" className="scroll-mt-6 border-y border-[#dcd0b5] bg-[#f2ead9] py-16 lg:py-23">
         <div className={width}>
-          <h2 className="font-serif text-[clamp(2.5rem,4.45vw,4.4rem)] leading-none tracking-[-0.045em]">Bei den Raunächten dabei sein</h2>
-          <div className="mt-8 grid items-stretch gap-5 lg:grid-cols-2">
+          <h2 className="font-serif text-[clamp(2.5rem,4.45vw,4.4rem)] leading-none tracking-[-0.045em]">Melde dich kostenlos zu den Raunächten an</h2>
+          <div className="mt-8 grid max-w-3xl gap-6">
             <article className="flex flex-col rounded-[1.8rem] border border-[#d6c6a4] bg-[#fffdf7] p-6 shadow-[0_8px_35px_#4541270c] sm:p-9">
               <h3 className="font-serif text-3xl">Raunächte-Begleitung</h3>
-              <div className="mt-5"><Price offerActive={offerActive} remainingMs={remainingMs} /></div>
-              <p className="mt-3 text-sm leading-6 text-[#49625b]">Einmalzahlung für deine Begleitung von der Eröffnung bis zum Abschluss. Das Workbook begleitet dich in allen zwölf Nächten. Am letzten Abend hältst du deine Jahresessenz und einen ersten Schritt für dein Vorhaben fest.</p>
+              <p className="mt-3 text-sm leading-6 text-[#49625b]">Unser Geschenk umfasst alle zwölf Nächte und alle drei Zoom-Abende. Melde dich mit deiner E-Mail-Adresse an; Zahlungsdaten brauchst du nicht.</p>
               <ul className="mb-7 mt-5 space-y-2 text-sm leading-6">
                 {["Zwölf geführte Meditationen mit Begleittext per E-Mail", "Workbook als PDF per E-Mail und 13-Wünsche-Ritual", "Drei Live-Abende mit gemeinsamer Meditation"].map((item) => <li key={item} className="flex items-start gap-2.5"><Check size={17} className="mt-0.5 shrink-0 text-[#527d63]" aria-hidden="true" />{item}</li>)}
               </ul>
-              <div className="mt-auto">
-                <a href={checkout} onClick={(event) => {
-                  const currentRemainingMs = Math.max(0, offerEnds - Date.now())
-                  if ((currentRemainingMs > 0) !== offerActive) {
-                    event.preventDefault()
-                    setRemainingMs(currentRemainingMs)
-                  }
-                }} className={primary}>Für {offerActive ? launchPrice : standardPrice} € buchen <ArrowRight size={17} aria-hidden="true" /></a>
-              </div>
+              <FreeRegistration />
             </article>
 
             <article id="website-special" className="relative isolate flex scroll-mt-6 flex-col overflow-hidden rounded-[1.8rem] bg-[#153c35] p-6 text-[#fffaf0] shadow-[0_8px_35px_#1e362326] sm:p-9">
@@ -376,7 +343,7 @@ export function Rauhnaechte() {
               <h3 className="mt-4 max-w-sm font-serif text-3xl leading-tight">Dein Angebot bekommt eine eigene Seite</h3>
               <p className="mt-3 max-w-lg text-sm leading-6 text-[#ebf0e7]">Wenn aus deinem Vorhaben ein konkretes Angebot wird, helfen wir dir, es online zu zeigen. Wir gestalten eine persönliche Landingpage, auf der Menschen verstehen, was du anbietest und wie sie mit dir in Kontakt kommen.</p>
               <p className="mt-5 font-serif text-4xl text-[#efdca8]">{websitePrice} €</p>
-              <p className="mt-2 mb-6 text-sm leading-6 text-[#ebf0e7]">Optional zur Raunächte-Begleitung. Im Special enthalten sind eine Seite für dein Angebot, Text, Gestaltung, mobile Ansicht, die Verlinkung zu deiner Buchung oder deinem Kontakt und eine Korrekturrunde.</p>
+              <p className="mt-2 mb-6 text-sm leading-6 text-[#ebf0e7]">Dieses Angebot ist separat und kein Teil der kostenlosen Raunächte. Im Special enthalten sind eine Seite für dein Angebot, Text, Gestaltung, mobile Ansicht, die Verlinkung zu deiner Buchung oder deinem Kontakt und eine Korrekturrunde.</p>
               <div className="mt-auto">
                 <Link to={contact} className={gold}>Website-Special anfragen <ArrowUpRight size={17} aria-hidden="true" /></Link>
                 <p className="mt-3 text-xs leading-5 text-[#dbe7d8]">Mit der Anfrage klären wir, ob das Special zu deinem Vorhaben passt.</p>
