@@ -55,7 +55,7 @@ const meetings = [
 ]
 
 const included = [
-  [Headphones, "Zwölf Meditationen per E-Mail", "Vom 25. Dezember bis 5. Januar bekommst du jeden Abend eine geführte Meditation und einen kurzen Begleittext von uns."],
+  [Headphones, "Zwölf Meditationen per E-Mail", "Vom 25. Dezember bis 5. Januar schicken wir dir jeden Morgen eine geführte Meditation und einen kurzen Begleittext. Du kannst meditieren, wann es für dich passt."],
   [BookOpen, "Dein Raunächte-Workbook als PDF", "Du erhältst es am 23. Dezember in einer eigenen E-Mail zum Download. Für jede der zwölf Nächte gibt es eine Doppelseite mit einer Aufgabe für den Abend und Platz für deine Wahrnehmungen, Träume und Fragen."],
   [MoonStar, "Das Ritual der 13 Wünsche", "In jeder Nacht öffnest du einen Wunsch und hältst ihn beim passenden Monat fest. Aus dem letzten Wunsch formulierst du am Abschlussabend deine Jahresessenz."],
   [Video, "Drei Live-Abende mit Meditation", "Wir meditieren gemeinsam bei der Eröffnung, bei der Zwischenreflexion und am Abschlussabend."],
