@@ -202,3 +202,12 @@ test('malformed configuration cannot send mail, including truncated or duplicate
   assert.equal(x.reads, 0);
   assert.deepEqual(x.mails, []);
 });
+
+test('exclude both test addresses even after a fresh registration', async () => {
+  const x = harness();
+  await x.worker('test')();
+  x.rows.push({ email: 'qa@example.test' }, {email:' Q.A@EXAMPLE.TEST '}, {email:'guest@example.test'});
+  await x.worker('live', { RAUNAECHTE_EXCLUDE_TEST_TO: 'q.a@example.test' })();
+  assert.deepEqual(x.mails.map(m=>m.to.address), [testAddress, 'guest@example.test']);
+  assert.throws(() => x.worker('live', { RAUNAECHTE_EXCLUDE_TEST_TO: 'incomplete' }));
+});

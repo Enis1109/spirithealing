@@ -15,9 +15,11 @@ function settings(env) {
   const mode = env.RAUNAECHTE_REMINDER_MODE;
   if (mode !== 'test' && mode !== 'live') return null;
   const testTo = programmeAddress(env.RAUNAECHTE_TEST_TO);
+  const otherTest = programmeAddress(env.RAUNAECHTE_EXCLUDE_TEST_TO);
+  if (env.RAUNAECHTE_EXCLUDE_TEST_TO && !otherTest) throw new Error('raunaechte_exclusion_invalid');
   const zoomUrl = liveRoom(env.RAUNAECHTE_ZOOM_URL);
   if (!testTo || !zoomUrl || !env.RAUNAECHTE_INFO_SMTP_PASSWORD) throw new Error('raunaechte_incomplete');
-  return { mode, testTo, zoomUrl, liveEvenings: parseLiveCopy(env.RAUNAECHTE_LIVE_COPY) };
+  return { mode, testTo, otherTest, zoomUrl, liveEvenings: parseLiveCopy(env.RAUNAECHTE_LIVE_COPY) };
 }
 
 async function initialize(db) {
@@ -86,7 +88,7 @@ export function createRaunaechteReminders({ db, env = process.env, now = Date.no
       + 'WHERE d.mail_key IS NULL AND r.invoice_url IS NULL AND LOWER(TRIM(r.email)) <> ? '
       + 'GROUP BY LOWER(TRIM(r.email)) ORDER BY MIN(r.created_at), LOWER(TRIM(r.email))', [key, testTo]);
     const inTime = () => { const t = now(); return t >= event.due && t < event.start; };
-    const seen = new Set([testTo]);
+    const seen = new Set([testTo, config.otherTest]);
     let review = 0;
     for (const row of rows) {
       if (!inTime()) break;
