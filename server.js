@@ -2021,6 +2021,11 @@ const initializeServices = async () => {
     startLiveTalkWorker(liveTalk2Service);
     startLiveTalkWorker(liveTalk3Service);
     startLiveTalkWorker(familyLectureService);
+    if (["test", "live"].includes(process.env.RAUNAECHTE_REMINDER_MODE)) {
+        void import("./server/raunaechteReminders.js")
+            .then(({ startRaunaechteReminders }) => startRaunaechteReminders(database))
+            .catch(() => console.error("Rauhnächte: reminder module unavailable"));
+    }
 };
 
 startupPromise = initializeServices().catch((error) => {
