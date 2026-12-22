@@ -56,7 +56,7 @@ const meetings = [
 
 const included = [
   [Headphones, "Zwölf Meditationen per E-Mail", "Vom 25. Dezember bis 5. Januar schicken wir dir jeden Morgen eine geführte Meditation und einen kurzen Begleittext. Du kannst meditieren, wann es für dich passt."],
-  [BookOpen, "Dein Raunächte-Workbook als PDF", "Du erhältst es am 23. Dezember in einer eigenen E-Mail zum Download. Für jede der zwölf Nächte gibt es eine Doppelseite mit einer Aufgabe für den Abend und Platz für deine Wahrnehmungen, Träume und Fragen."],
+  [BookOpen, "Dein Raunächte-Workbook als PDF", "Du erhältst es am 23. Dezember in einer eigenen E-Mail zum Download. Für jede der zwölf Nächte gibt es eine Doppelseite mit einem Impuls und Platz für deine Wahrnehmungen, Träume und Fragen. Das PDF kannst du digital ausfüllen oder ausdrucken."],
   [MoonStar, "Das Ritual der 13 Wünsche", "In jeder Nacht öffnest du einen Wunsch und hältst ihn beim passenden Monat fest. Aus dem letzten Wunsch formulierst du am Abschlussabend deine Jahresessenz."],
   [Video, "Drei Live-Abende mit Meditation", "Wir meditieren gemeinsam bei der Eröffnung, bei der Zwischenreflexion und am Abschlussabend."],
 ]
@@ -284,10 +284,10 @@ export function Rauhnaechte() {
           </figure>
           <div>
             <h2 id="abend-ablauf" className="max-w-lg font-serif text-[clamp(2.2rem,4vw,4rem)] leading-[1.02] tracking-[-0.04em]">Eine Nacht, die dir gehört</h2>
-            <p className="mt-4 leading-7 text-[#e6eee4]">Wenn der Tag leiser wird, machst du dir einen Platz. Vielleicht ist dein Kopf noch bei einem Gespräch oder bei dem, was morgen ansteht. Die Meditation gibt dir einen Moment, in dem du den Boden spürst und bemerkst, was du heute alles mitgebracht hast.</p>
+            <p className="mt-4 leading-7 text-[#e6eee4]">Jede Raunacht begleitet dich den ganzen Tag. Mach dir zu einer Zeit, die für dich passt, einen ruhigen Platz. Für die Meditation und das Wunschritual nimm dir insgesamt etwa 20 bis 30 Minuten.</p>
             <ol className="mt-6 space-y-3 text-sm leading-6 text-[#f5f3e9]">
-              <li className="border-t border-white/20 pt-3"><strong className="text-[#efdca8]">Öffnen und nachspüren.</strong> Du ziehst einen Wunschzettel, öffnest ihn und liest deinen Wunsch. Wenn du ihn vor der Meditation ziehst, kannst du ihn mit hineinnehmen. Du kannst ihn auch danach ziehen und ihm in Ruhe nachspüren.</li>
-              <li className="border-t border-white/20 pt-3"><strong className="text-[#efdca8]">Festhalten.</strong> Du trägst den Wunsch im Workbook beim Monat dieser Nacht ein. Die erste Nacht steht für Januar, die zweite für Februar und so weiter. Dort ist auch Platz für deine Wahrnehmungen und die Aufgabe des Abends.</li>
+              <li className="border-t border-white/20 pt-3"><strong className="text-[#efdca8]">Öffnen und mitnehmen.</strong> Vor der Meditation ziehst du einen Wunschzettel, öffnest ihn und liest deinen Wunsch. Leg den Zettel offen neben dich und nimm den Wunsch mit in die Meditation.</li>
+              <li className="border-t border-white/20 pt-3"><strong className="text-[#efdca8]">Festhalten.</strong> Nach der Meditation hältst du deinen Wunsch und deine Wahrnehmung im Workbook fest. Die erste Nacht steht für Januar, die zweite für Februar und so weiter.</li>
               <li className="border-t border-white/20 pt-3"><strong className="text-[#efdca8]">Übergeben.</strong> Wenn dein Wunsch im Workbook steht, übergibst du den Zettel dem Feuer. Der letzte Wunsch bleibt bis zum gemeinsamen Abschluss bei dir.</li>
             </ol>
           </div>
@@ -303,7 +303,7 @@ export function Rauhnaechte() {
             <p className="mb-3 text-xs font-bold uppercase tracking-[0.17em] text-[#765820]">Schreiben zwischen den Jahren</p>
             <h2 id="workbook-heading" className="max-w-lg font-serif text-[clamp(2.2rem,4.1vw,4.05rem)] leading-[1.02] tracking-[-0.044em]">Dein Workbook für die Raunächte</h2>
             <p className="mt-4 leading-7 text-[#405d55]">Du erhältst dein Workbook am 23. Dezember als PDF in einer eigenen E-Mail. Du kannst es bei Bedarf selbst ausdrucken. Es wird kein gedrucktes Workbook per Post verschickt.</p>
-            <p className="mt-4 leading-7 text-[#405d55]">Auf der Doppelseite jeder Nacht findest du den Monat, zu dem sie gehört. Dort trägst du deinen gezogenen Wunsch ein, hältst fest, was du gespürt oder geträumt hast, und bearbeitest die Aufgabe für den Abend. Wenn der Monat 2027 beginnt, kannst du den Wunsch und deine Notizen wieder aufschlagen.</p>
+            <p className="mt-4 leading-7 text-[#405d55]">Auf der Doppelseite jeder Nacht findest du den Monat, zu dem sie gehört. Dort trägst du deinen gezogenen Wunsch ein, hältst fest, was du gespürt oder geträumt hast, und nimmst dir die Frage des Monats mit. Wenn der Monat 2027 beginnt, kannst du den Wunsch und deine Notizen wieder aufschlagen.</p>
             <ul className="mt-5 space-y-2 text-sm leading-6 text-[#405d55]">
               <li className="flex gap-2.5"><Check size={17} className="mt-0.5 shrink-0 text-[#527d63]" aria-hidden="true" /> Rückblick auf 2026 und 13 Wunschzettel zum Ausschneiden</li>
               <li className="flex gap-2.5"><Check size={17} className="mt-0.5 shrink-0 text-[#527d63]" aria-hidden="true" /> Zwölf Doppelseiten zum Schreiben und Ausprobieren in den Nächten</li>
