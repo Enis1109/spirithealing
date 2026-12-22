@@ -22,14 +22,14 @@
     "express-rate-limit": "^8.7.5",
     "gh-pages": "^6.3.0",
     "lucide-react": "^0.577.0",
-    "mysql2": "^3.23.1",
-    "nodemailer": "10.6.1",
+    "mysql2": "3.26.5",
+    "nodemailer": "10.6.9",
     "react": "^19.2.4",
     "react-calendly": "^4.4.0",
     "react-dom": "^19.2.4",
-    "react-router-dom": "7.18.4",
+    "react-router-dom": "7.18.5",
     "tailwindcss": "^4.2.2",
-    "vite": "^8.1.6"
+    "vite": "8.1.7"
   },
   "devDependencies": {
     "@eslint/js": "^9.39.4",
@@ -39,5 +39,11 @@
     "eslint-plugin-react-hooks": "^7.0.1",
     "eslint-plugin-react-refresh": "^0.5.2",
     "globals": "^17.4.0"
+  },
+  "overrides": {
+    "cross-spawn": "7.1.1",
+    "js-yaml": "4.3.3",
+    "flatted": "3.6.1",
+    "semver": "6.3.2"
   }
 }
