@@ -19,7 +19,7 @@ export function createRaunaechteSender(env, createTransport = nodemailer.createT
     connectionTimeout: 10000, greetingTimeout: 10000, socketTimeout: 20000,
     disableFileAccess: true, disableUrlAccess: true, logger: false, debug: false,
   });
-  return async (to, { subject, text, html }, deliveryId) => {
+  const send = async (to, { subject, text, html, attachments }, deliveryId) => {
     const email = programmeAddress(to);
     if (!email || !subject || /[\r\n]/.test(subject) || !text || !html) throw new Error('raunaechte_invalid_mail');
     const result = await transport.sendMail({
@@ -27,9 +27,11 @@ export function createRaunaechteSender(env, createTransport = nodemailer.createT
       replyTo: raunaechteMailbox, to: { address: email },
       envelope: { from: raunaechteMailbox, to: [email] },
       messageId: /^[0-9a-f]{64}$/.test(deliveryId) ? '<rn-' + deliveryId + '@spirit-healing.tr>' : undefined,
-      subject, text, html,
+      subject, text, html, ...(attachments ? {attachments} : {}),
     });
     if (result?.accepted?.length !== 1 || programmeAddress(result.accepted[0]) !== email
         || result.rejected?.length) throw new Error('raunaechte_delivery_review');
   };
+  send.verify = () => transport.verify();
+  return send;
 }

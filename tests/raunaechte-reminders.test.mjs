@@ -57,6 +57,7 @@ function harness() {
       return { accepted: [mail.to.address], rejected: [] };
     }};
   }
+  state.db = db;
   state.worker = (mode, overrides = {}) => createRaunaechteReminders({
     db, createTransport, now: () => state.time, env: { ...env, RAUNAECHTE_REMINDER_MODE: mode, ...overrides },
   });
@@ -210,4 +211,83 @@ test('exclude both test addresses even after a fresh registration', async () => 
   await x.worker('live', { RAUNAECHTE_EXCLUDE_TEST_TO: 'q.a@example.test' })();
   assert.deepEqual(x.mails.map(m=>m.to.address), [testAddress, 'guest@example.test']);
   assert.throws(() => x.worker('live', { RAUNAECHTE_EXCLUDE_TEST_TO: 'incomplete' }));
+});
+
+import { workbookWorker, due as workbookDue, opening, finish } from '../server/raunaechteWorkbook.js';
+import { welcomeControls } from '../server/raunaechteDispatch.js';
+
+const managed = { ...env, RAUNAECHTE_CONTROL_TO:'cohost@example.test',
+  RAUNAECHTE_EXCLUDE_TEST_TO:'test.two@example.test', RAUNAECHTE_REMINDER_MODE:'live',
+  RAUNAECHTE_WORKBOOK_ENABLED:'true' };
+const fakePack = {
+  mails: ['before','after'].map(subject => ({subject,html:'Hallo Vorname,',text:'Hallo Vorname,'})),
+  attachments: [{filename:'image.jpg'}, {filename:'workbook.pdf'}],
+};
+function makeWorkbook(x, cfg=managed, enable=true) {
+  return workbookWorker({db:x.db,env:cfg,now:()=>x.time,load:async()=>fakePack,
+    createTransport:()=>({verify:async()=>{if (!enable) throw Error('offline')},sendMail:async mail=>{
+      x.mails.push(mail);
+      return {accepted:mail.envelope.to};
+    }})});
+}
+
+test('scheduled workbook respects 05:00 CET, two private controls, both exclusions, restart and late signup',async()=>{
+  const x=harness();
+  await x.worker('test')();
+  x.mails.length=0;
+  x.rows.push({email:testAddress},{email:'TEST.TWO@example.test'}, {email:'COHOST@example.test'},
+    {email:'reader@example.test',first_name:'Inès'}, {email:'reader@example.test'});
+  const run=makeWorkbook(x);
+  x.time=Date.parse('2026-12-23T03:59:59.999Z');
+  await run();
+  assert.equal(x.mails.length,0);
+  x.time++;
+  assert.equal(x.time,workbookDue);
+  await Promise.all([run(),makeWorkbook(x)()]);
+  assert.deepEqual(x.mails.map(m=>m.to.address).sort(),['cohost@example.test',testAddress,'reader@example.test'].sort());
+  for (const m of x.mails) {
+    assert.equal(m.from.address,'info@spirit-healing.tr');
+    assert.equal(m.envelope.to.length,1);
+    assert.equal(m.bcc,undefined);assert.equal(m.cc,undefined);
+    assert.equal(m.attachments.length,2);assert.equal(m.subject,'before');
+  }
+  assert.equal(x.mails.find(m=>m.to.address==='reader@example.test').text,'Hallo Inès,');
+  x.rows.push({email:'new@example.test'});
+  await run();
+  assert.equal(x.mails.length,4);
+  assert.equal(x.mails.at(-1).text,'Hallo,');
+  x.time=opening;
+  x.rows.push({email:'later@example.test', first_name:'<invalid>'});
+  await run();await makeWorkbook(x)();
+  assert.equal(x.mails.length,7);
+  assert.equal(x.mails.at(-1).text,'Hallo,');
+  assert.equal(x.mails.at(-1).subject,'after');
+  x.time=finish;
+  x.rows.push({email:'expired@example.test'});
+  await run();
+  assert.equal(x.mails.length,7);
+});
+
+test('no workbook release in test mode, without SMTP verification or without prior test',async()=>{
+  const x=harness();
+  assert.equal(makeWorkbook(x,{...managed,RAUNAECHTE_REMINDER_MODE:'test'}),null);
+  assert.equal(makeWorkbook(x,{...managed,RAUNAECHTE_WORKBOOK_ENABLED:'false'}),null);
+  x.time=workbookDue;
+  await assert.rejects(makeWorkbook(x)(),/test_missing/);
+  await x.worker('test')();x.rows.push({email:'recipient@example.test'});
+  await assert.rejects(makeWorkbook(x,managed,false)(),/offline/);
+  assert.equal(x.mails.length,1);
+});
+
+test('one private control per host, event and welcome version without participant fields',async()=>{
+  const x=harness();await x.worker('test')();x.mails.length=0;
+  x.rows.push({email:testAddress},{email:'cohost@example.test'},{email:'one@example.test'});
+  const live=x.worker('live',managed);
+  for(const date of dates){x.time=due(date);await live();await live();}
+  assert.equal(x.mails.length,9);
+  const copies=[];
+  const callback=()=>welcomeControls({db:x.db,env:managed,now:()=>due(dates[0]),zoomUrl,originalSend:async m=>copies.push(m)});
+  await callback();await callback();
+  assert.equal(copies.length,2);assert.ok(!JSON.stringify(copies).includes('one@example.test'));
+  assert.equal(new Set(copies.map(m=>m.messageId)).size,2);
 });

@@ -1988,7 +1988,19 @@ const initializeServices = async () => {
     await initializeDatabase();
     if (raunaechteFreeWelcomeConfig() || (berlinWebhookSettings.enabled && berlinWebhookSettings.expectedLive)) {
         await initializeRaunaechteWelcome(database);
-        startRaunaechteWelcomeWorker(database, sendRaunaechteWelcome);
+        const deliverWelcome = async message => {
+            const result = await sendRaunaechteWelcome(message);
+            if (message.zoomUrl && !message.invoiceUrl && process.env.RAUNAECHTE_REMINDER_MODE === "live"
+                    && process.env.RAUNAECHTE_CONTROL_TO) {
+                const zoomUrl = message.zoomUrl;
+                void import("./server/raunaechteDispatch.js")
+                    .then(({welcomeControls}) => welcomeControls({db:database, env:process.env,
+                        now:Date.now, zoomUrl, originalSend:sendRaunaechteWelcome}))
+                    .catch(() => console.error("Rauhnächte: welcome control unavailable"));
+            }
+            return result;
+        };
+        startRaunaechteWelcomeWorker(database, deliverWelcome);
     }
     try {
         if (siteMeasurementEnabled) await initializeSiteMeasurement(database);
@@ -2023,6 +2035,11 @@ const initializeServices = async () => {
     startLiveTalkWorker(liveTalk2Service);
     startLiveTalkWorker(liveTalk3Service);
     startLiveTalkWorker(familyLectureService);
+    if (process.env.RAUNAECHTE_WORKBOOK_ENABLED === "true") {
+        void import("./server/raunaechteWorkbook.js")
+            .then(({ startWorkbook }) => startWorkbook(database, currentDirectory))
+            .catch(() => console.error("Rauhnächte: workbook module unavailable"));
+    }
     if (["test", "live"].includes(process.env.RAUNAECHTE_REMINDER_MODE)) {
         void import("./server/raunaechteReminders.js")
             .then(({ startRaunaechteReminders }) => startRaunaechteReminders(database))
