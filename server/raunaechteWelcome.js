@@ -153,8 +153,8 @@ export function raunaechteFreeWelcomeCopy({ zoomUrl, firstName }, now = Date.now
     ? 'Das Workbook gehört zu einer eigenen E-Mail und ist hier nicht angehängt.'
     : 'Das Workbook bekommst du am 23. Dezember in einer eigenen E-Mail.';
   const times = openingOver
-    ? 'Die weiteren Live-Abende sind am 30. Dezember und am 6. Januar, jeweils um 19 Uhr deutscher Zeit / 21 Uhr in der Türkei. Für beide Abende kannst du denselben Link nutzen: Zum Zoom-Raum.'
-    : 'Wir sehen uns am 23. und 30. Dezember und am 6. Januar, jeweils um 19 Uhr deutscher Zeit / 21 Uhr in der Türkei. Für alle drei Abende kannst du denselben Link nutzen: Zum Zoom-Raum.';
+    ? 'Die weiteren Live-Abende sind am 30. Dezember und am 6. Januar, jeweils um 19 Uhr deutscher Zeit. Für beide Abende kannst du denselben Link nutzen: Zum Zoom-Raum.'
+    : 'Wir sehen uns am 23. und 30. Dezember und am 6. Januar, jeweils um 19 Uhr deutscher Zeit. Für alle drei Abende kannst du denselben Link nutzen: Zum Zoom-Raum.';
   return {
     subject: 'Willkommen zu unseren Raunächten',
     zoomUrl,
