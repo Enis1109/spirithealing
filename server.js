@@ -1,3 +1,4 @@
+import { registerRaunaechtePreview } from "./server/raunaechteAudio.js";
 import { createRequestOrigins } from "./server/requestOrigins.js";
 import { registerContactRoutes } from "./server/contactRequests.js";
 import { createSiteMeasurement, registerSiteMeasurementRoutes, initializeSiteMeasurement,
@@ -237,6 +238,7 @@ app.use((request, response, next) => {
     });
     next();
 });
+registerRaunaechtePreview(app, currentDirectory);
 // Raw-body verification MUST precede the JSON parser. Disabled until deployed and tested.
 const berlinMeasurementEnabled = process.env.BERLIN_MEASUREMENT_ENABLED === "true";
 const berlinMetaSettings = metaConfig(process.env);
@@ -2021,6 +2023,11 @@ const initializeServices = async () => {
     startLiveTalkWorker(liveTalk2Service);
     startLiveTalkWorker(liveTalk3Service);
     startLiveTalkWorker(familyLectureService);
+    if (["test", "live"].includes(process.env.RAUNAECHTE_REMINDER_MODE)) {
+        void import("./server/raunaechteReminders.js")
+            .then(({ startRaunaechteReminders }) => startRaunaechteReminders(database))
+            .catch(() => console.error("Rauhnächte: reminder module unavailable"));
+    }
 };
 
 startupPromise = initializeServices().catch((error) => {
