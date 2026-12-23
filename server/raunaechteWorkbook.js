@@ -39,6 +39,9 @@ export function workbookCopy(pack, name, late) {
 export function workbookWorker({db, base, env=process.env, now=Date.now, createTransport,
   load=workbookPackage}) {
   if (env.RAUNAECHTE_WORKBOOK_ENABLED !== 'true' || env.RAUNAECHTE_REMINDER_MODE !== 'live') return null;
+  // The historical separate workbook worker and combined welcome must not run
+  // together. Its ledger cannot know whether a manually sent BCC was accepted.
+  if (env.RAUNAECHTE_COMBINED_WELCOME_START_AT) throw new Error('workbook_combined_welcome_active');
   const controls = controlRecipients(env);
   const other = programmeAddress(env.RAUNAECHTE_EXCLUDE_TEST_TO);
   if (controls.length !== 2 || !other) throw new Error('workbook_config_missing');

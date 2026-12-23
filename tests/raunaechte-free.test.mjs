@@ -101,9 +101,10 @@ test('first-name migration is additive and idempotent, including a startup race'
     if(sql.startsWith('ALTER')) throw Object.assign(new Error('other process added it'),{code:'ER_DUP_FIELDNAME'});
   }};
   await initializeRaunaechteWelcome(db);
-  assert.equal(calls.length,5);
+  assert.equal(calls.length,7);
   assert.match(calls[2], /ADD COLUMN first_name VARCHAR\(60\) NULL/);
   assert.match(calls[4], /ADD COLUMN signup_source VARCHAR\(16\) NULL/);
+  assert.match(calls[6], /ADD COLUMN welcome_variant VARCHAR\(24\) NULL/);
   assert.doesNotMatch(calls.join(' '), /UPDATE\s+raunaechte_deliveries|DROP|DELETE/i);
 });
 
