@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import { raunaechteSignupSource } from '../shared/raunaechteAttribution.js';
 import { raunaechteOfferEndsAt } from '../shared/raunaechteOffer.js';
+import { combinedWelcomeStartAt, combinedWelcomeCopy, loadCombinedWelcomeAssets } from './raunaechteCombinedWelcome.js';
 
 const program = 'raunaechte_welcome_2026_27';
 export const raunaechtePayment = Object.freeze({
@@ -31,6 +32,7 @@ export async function initializeRaunaechteWelcome(db) {
     invoice_url VARCHAR(2048) NULL,
     created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
     welcome_status VARCHAR(20) NOT NULL DEFAULT 'pending',
+    welcome_variant VARCHAR(24) NULL,
     welcome_attempts TINYINT UNSIGNED NOT NULL DEFAULT 0,
     welcome_updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
     INDEX raunaechte_welcome_queue (welcome_status, welcome_updated_at)
@@ -53,6 +55,16 @@ export async function initializeRaunaechteWelcome(db) {
     if (error?.code !== 'ER_BAD_FIELD_ERROR') throw error;
     try {
       await db.execute('ALTER TABLE raunaechte_deliveries ADD COLUMN signup_source VARCHAR(16) NULL');
+    } catch (migrationError) {
+      if (migrationError?.code !== 'ER_DUP_FIELDNAME') throw migrationError;
+    }
+  }
+  try {
+    await db.execute('SELECT welcome_variant FROM raunaechte_deliveries LIMIT 0');
+  } catch (error) {
+    if (error?.code !== 'ER_BAD_FIELD_ERROR') throw error;
+    try {
+      await db.execute('ALTER TABLE raunaechte_deliveries ADD COLUMN welcome_variant VARCHAR(24) NULL');
     } catch (migrationError) {
       if (migrationError?.code !== 'ER_DUP_FIELDNAME') throw migrationError;
     }
@@ -133,7 +145,8 @@ export function raunaechteFreeWelcomeConfig(env = process.env) {
     const zoom = new URL(env.RAUNAECHTE_ZOOM_URL);
     if (zoom.protocol !== 'https:' || !/(^|\.)zoom\.us$/i.test(zoom.hostname)
         || zoom.username || zoom.password || !/^\/j\/\d+\/?$/.test(zoom.pathname)) return null;
-    return { zoomUrl: zoom.href };
+    const combinedStartAt = combinedWelcomeStartAt(env);
+    return { zoomUrl: zoom.href, ...(combinedStartAt === null ? {} : { combinedStartAt }) };
   } catch {
     return null;
   }
@@ -195,27 +208,41 @@ function raunaechteInvoiceCopy(invoiceUrl) {
   };
 }
 
-export async function deliverRaunaechteWelcomes(db, sendMail, getFreeConfig = raunaechteFreeWelcomeConfig) {
+export async function deliverRaunaechteWelcomes(db, sendMail, getFreeConfig = raunaechteFreeWelcomeConfig,
+  {now=Date.now, loadAssets=loadCombinedWelcomeAssets} = {}) {
   const freeConfig = await getFreeConfig();
-  const [rows] = await db.execute(`SELECT stripe_id, email, first_name, invoice_url, welcome_attempts
+  const [rows] = await db.execute(`SELECT stripe_id, email, first_name, invoice_url, welcome_attempts, welcome_variant, UNIX_TIMESTAMP(created_at) AS created_at_unix
     FROM raunaechte_deliveries
     WHERE welcome_status = 'pending'
       AND (LEFT(stripe_id, 5) <> 'free_' OR ? = 1)
       AND (welcome_attempts = 0 OR welcome_updated_at < CURRENT_TIMESTAMP - INTERVAL 2 MINUTE)
     ORDER BY created_at LIMIT 8`, [freeConfig ? 1 : 0]);
+  let assets;
   for (const row of rows) {
     const id = row.stripe_id;
     const isFree = id.startsWith('free_');
     if (isFree && !freeConfig) continue;
+    let combined = false;
+    if (isFree && !row.invoice_url && row.welcome_variant === 'combined_workbook_2026' && !Number.isFinite(freeConfig.combinedStartAt)) continue;
+    if (isFree && !row.invoice_url && Number.isFinite(freeConfig.combinedStartAt)) {
+      // SQL converts the local DATETIME to epoch seconds using the session time zone.
+      // With an active cutoff, missing timestamps must never fall back to a legacy welcome.
+      if (!Number.isFinite(Number(row.created_at_unix)) || row.created_at_unix == null) continue;
+      combined = row.welcome_variant === 'combined_workbook_2026' || Number(row.created_at_unix)*1000 >= freeConfig.combinedStartAt;
+      if (combined) {
+        try { assets ||= await loadAssets(); }
+        catch { console.error('Raunächte: combined welcome assets not ready; pending row not claimed'); continue; }
+      }
+    }
     const [claim] = await db.execute(`UPDATE raunaechte_deliveries
-      SET welcome_status = 'sending', welcome_attempts = welcome_attempts + 1
+      SET welcome_status = 'sending', welcome_attempts = welcome_attempts + 1${combined ? ", welcome_variant = 'combined_workbook_2026'" : ''}
       WHERE stripe_id = ? AND welcome_status = 'pending' AND welcome_attempts = ?`,
     [id, row.welcome_attempts]);
     if (claim.affectedRows !== 1) continue;
 
     let status = 'sent';
     try {
-      const copy = row.invoice_url ? raunaechteInvoiceCopy(row.invoice_url) : isFree ? raunaechteFreeWelcomeCopy({ ...freeConfig, firstName: row.first_name }) : raunaechteWelcomeCopy();
+      const copy = row.invoice_url ? raunaechteInvoiceCopy(row.invoice_url) : isFree ? (combined ? combinedWelcomeCopy({ ...freeConfig, firstName:cleanFirstName(row.first_name), attachments:assets }, now()) : raunaechteFreeWelcomeCopy({ ...freeConfig, firstName: row.first_name }, now())) : raunaechteWelcomeCopy();
       await sendMail({ ...copy, email: row.email, messageId: `<raunaechte-${id}@spirit-healing.tr>` });
     } catch (error) {
       // Retry only failures known to precede handoff. An ambiguous SMTP result must not produce a duplicate.

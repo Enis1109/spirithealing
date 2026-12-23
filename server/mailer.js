@@ -80,18 +80,27 @@ const escapeHtml = (value) => String(value)
     .replaceAll('"', "&quot;")
     .replaceAll("'", "&#039;");
 
-export const sendRaunaechteWelcome = async ({ email, subject, text, messageId, invoiceUrl, zoomUrl }) => {
-    const paragraphs = text.split("\n\n").map((paragraph) =>
-        `<p style="margin:0 0 18px;line-height:1.7">${escapeHtml(paragraph).replaceAll("\n", "<br>")}</p>`).join("");
+export const sendRaunaechteWelcome = async ({ email, subject, text, messageId, invoiceUrl, zoomUrl, combinedWorkbook, attachments, socialLinks }) => {
+    const combined = combinedWorkbook && !invoiceUrl;
+    const paragraphs = text.split("\n\n")
+        .filter(paragraph => !combined || !paragraph.startsWith("Spirit Healing | "))
+        .map(paragraph => combined && /^(Dein Workbook|Für heute Abend|Für dein Wunschritual|Vom 25\. Dezember bis zum 5\. Januar)$/.test(paragraph)
+            ? `<h2 style="font-family:Georgia,serif;font-size:21px;color:#18524c;margin:20px 0 12px">${escapeHtml(paragraph)}</h2>`
+            : `<p style="margin:0 0 18px;line-height:1.7">${escapeHtml(paragraph).replaceAll("\n", "<br>")}</p>`).join("");
     const invoiceButton = invoiceUrl
         ? `<p><a href="${escapeHtml(invoiceUrl)}" style="display:inline-block;background:#18524c;color:#fffaf2;padding:13px 21px;border-radius:24px;text-decoration:none;font-weight:bold">PDF-Rechnung herunterladen</a></p>` : "";
     const joinButton = zoomUrl
         ? `<p><a href="${escapeHtml(zoomUrl)}" style="display:inline-block;background:#18524c;color:#fffaf2;padding:13px 21px;border-radius:24px;text-decoration:none;font-weight:bold">Zum Zoom-Raum</a></p>` : "";
     const directLink = invoiceUrl || zoomUrl;
+    const cover = combinedWorkbook && !invoiceUrl ? '<img src="cid:rn-welcome-cover-2026-27" alt="Rauhnächte 2026/27 – Spirit Healing" width="260" style="display:block;width:100%;max-width:260px;height:auto;margin:0 auto 26px;border-radius:12px" />' : "";
+    const socials = combinedWorkbook && !invoiceUrl && Array.isArray(socialLinks)
+        ? '<p style="margin-top:24px">' + socialLinks.map(([name,url]) => '<a href="' + escapeHtml(url) + '" style="display:inline-block;color:#18524c;background:#e4f1eb;margin:4px;padding:8px 11px;border-radius:20px;text-decoration:none">' + escapeHtml(name) + '</a>').join('') + '</p>' : "";
+
     const result = await closingTransporter.sendMail({
         from: process.env.SMTP_FROM, to: email, replyTo: notificationRecipient, subject, messageId,
         text: directLink ? `${text}\n\n${directLink}` : text,
-        html: `<div lang="de" style="background:#edf4f0;padding:24px 12px;font-family:Arial,sans-serif;color:#173c39"><div style="max-width:590px;margin:auto;background:#fffaf2;padding:28px;border-radius:16px;border-top:4px solid #25a99d"><p style="font-size:12px;letter-spacing:2px;color:#775923">SPIRIT HEALING</p><h1 style="font-family:Georgia,serif;font-size:29px;line-height:1.2">${escapeHtml(subject)}</h1>${paragraphs}${invoiceButton}${joinButton}</div></div>`,
+        html: `<div lang="de" style="background:#edf4f0;padding:24px 12px;font-family:Arial,sans-serif;color:#173c39"><div style="max-width:590px;margin:auto;background:#fffaf2;padding:28px;border-radius:16px;border-top:4px solid #25a99d"><p style="font-size:12px;letter-spacing:2px;color:#775923">SPIRIT HEALING</p><h1 style="font-family:Georgia,serif;font-size:29px;line-height:1.2">${escapeHtml(subject)}</h1>${cover}${paragraphs}${invoiceButton}${joinButton}${socials}</div></div>`,
+        ...(combinedWorkbook && !invoiceUrl ? {attachments, disableFileAccess:true, disableUrlAccess:true} : {}),
     });
     if (!result.accepted?.some((address) => String(address).toLowerCase() === email.toLowerCase())) {
         throw new Error("raunaechte_recipient_not_accepted");

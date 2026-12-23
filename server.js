@@ -1990,7 +1990,7 @@ const initializeServices = async () => {
         await initializeRaunaechteWelcome(database);
         const deliverWelcome = async message => {
             const result = await sendRaunaechteWelcome(message);
-            if (message.zoomUrl && !message.invoiceUrl && process.env.RAUNAECHTE_REMINDER_MODE === "live"
+            if (message.zoomUrl && !message.invoiceUrl && !message.combinedWorkbook && process.env.RAUNAECHTE_REMINDER_MODE === "live"
                     && process.env.RAUNAECHTE_CONTROL_TO) {
                 const zoomUrl = message.zoomUrl;
                 void import("./server/raunaechteDispatch.js")
