@@ -17,13 +17,21 @@ test('serve one file outside the web root and never use a caller-supplied filena
   const paths=privateAudioPaths('/home/demo/domains/spirit-healing.tr/hbuilds/a/b','/home/demo');
   assert.equal(paths.length,1);
   assert.ok(paths[0].startsWith('/home/demo/domains/spirit-healing.tr/nodejs/rauhnaechte-intern-2026-27/'));
-  let fn;
-  registerRaunaechtePreview({get(_url,handler){ fn=handler; }},'/app');
-  for (const action of ['hoeren','speichern','../']) {
-    let code, headers;
-    await fn({params:{key:'dummy',action}}, {set(h){headers=h},status(s){code=s;return this},end(){}});
-    assert.equal(code,404);
-    assert.match(headers['Cache-Control'],/no-store/);
-    assert.match(headers['X-Robots-Tag'],/noindex/);
+  const handlers = new Map();
+  registerRaunaechtePreview({get(url,handler){ handlers.set(url,handler); }},'/app');
+  assert.deepEqual([...handlers.keys()], [
+    '/api/rauhnaechte/probe/:key/:action',
+    '/api/rauhnaechte/meditation-13-wuensche/:key/:action',
+  ]);
+  for (const fn of handlers.values()) {
+    for (const action of ['hoeren','speichern','../']) {
+      for (const key of ['dummy','X'.repeat(43)]) {
+        let code, headers;
+        await fn({params:{key,action}}, {set(h){headers=h},status(s){code=s;return this},end(){}});
+        assert.equal(code,404);
+        assert.match(headers['Cache-Control'],/no-store/);
+        assert.match(headers['X-Robots-Tag'],/noindex/);
+      }
+    }
   }
 });
