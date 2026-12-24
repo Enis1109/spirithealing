@@ -1,4 +1,5 @@
 import { createHash, timingSafeEqual } from 'node:crypto';
+import { createReadStream } from 'node:fs';
 import { stat } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import path from 'node:path';
@@ -36,13 +37,38 @@ export function privateAudioPaths(base, home = homedir(), item = preview) {
     path.join(root, 'nodejs', 'rauhnaechte-intern-2026-27', item.name)))];
 }
 
-export function registerRaunaechtePreview(app, base) {
+// Same private capability model as the replay. Only its one-way digest is
+// stored here. An explicit empty override disables this route at startup.
+const januaryAccess = {
+  RAUNAECHTE_JANUARY_ACCESS_SHA256: process.env.RAUNAECHTE_JANUARY_ACCESS_SHA256 ?? '6d31c20c5618383e0bfebb9bbaf100d514a34584d4fafa7a46fb14d98ef5124d',
+};
+
+export function registerRaunaechtePreview(app, base, env = januaryAccess) {
   registerProtectedAudio(app, base, '/api/rauhnaechte/probe/:key/:action', preview);
   registerProtectedAudio(app, base, '/api/rauhnaechte/meditation-13-wuensche/:key/:action', replay);
+  const digest = env.RAUNAECHTE_JANUARY_ACCESS_SHA256;
+  if (/^[0-9a-f]{64}$/.test(digest ?? '') && digest !== preview.digest && digest !== replay.digest) {
+    registerProtectedAudio(app, base, '/api/rauhnaechte/januar-2027/:key/:action', {
+      digest,
+      expires: replay.expires,
+      name: 'Rauhnacht-1-Im-Koerper-Wurzeln-schlagen.mp3',
+      bytes: 35425695,
+      sha256: 'fb04aef375f24a8af01472287f6faa110273527fc2bf20dd26ce98680b267da6',
+    });
+  }
+}
+
+// Validate the complete private master before serving even a short byte range.
+// Concurrent playback requests share the same in-flight check until the file changes.
+async function checkAudio(file, expected) {
+  const hash = createHash('sha256');
+  for await (const chunk of createReadStream(file)) hash.update(chunk);
+  return hash.digest('hex') === expected;
 }
 
 function registerProtectedAudio(app, base, route, item) {
   const files = privateAudioPaths(base, homedir(), item);
+  const verified = new Map();
   app.get(route, async (req, res) => {
     res.set({
       'Cache-Control': 'private, no-store, no-transform',
@@ -58,6 +84,18 @@ function registerProtectedAudio(app, base, route, item) {
       let entry;
       try { entry = await stat(file); } catch { continue; }
       if (!entry.isFile() || entry.size !== item.bytes) continue;
+      if (item.sha256) {
+        const stamp = [entry.dev, entry.ino, entry.size, entry.mtimeMs, entry.ctimeMs].join(':');
+        if (verified.get(file)?.stamp !== stamp) {
+          const valid = checkAudio(file, item.sha256).catch(() => {
+            if (verified.get(file)?.stamp === stamp) verified.delete(file);
+            return false;
+          });
+          verified.set(file, { stamp, valid });
+        }
+        if (!(await verified.get(file).valid)) continue;
+        res.set('Repr-Digest', 'sha-256=:' + Buffer.from(item.sha256, 'hex').toString('base64') + ':');
+      }
       const disposition = action === 'speichern' ? 'attachment' : 'inline';
       res.set('Content-Disposition', disposition + '; filename="' + item.name + '"');
       res.type('audio/mpeg');

@@ -18,7 +18,7 @@ test('serve one file outside the web root and never use a caller-supplied filena
   assert.equal(paths.length,1);
   assert.ok(paths[0].startsWith('/home/demo/domains/spirit-healing.tr/nodejs/rauhnaechte-intern-2026-27/'));
   const handlers = new Map();
-  registerRaunaechtePreview({get(url,handler){ handlers.set(url,handler); }},'/app');
+  registerRaunaechtePreview({get(url,handler){ handlers.set(url,handler); }},'/app',{});
   assert.deepEqual([...handlers.keys()], [
     '/api/rauhnaechte/probe/:key/:action',
     '/api/rauhnaechte/meditation-13-wuensche/:key/:action',
@@ -33,5 +33,56 @@ test('serve one file outside the web root and never use a caller-supplied filena
         assert.match(headers['X-Robots-Tag'],/noindex/);
       }
     }
+  }
+});
+
+test('January accepts only a separate participant key and allows deactivation', async () => {
+  const key = randomBytes(32).toString('base64url');
+  const digest = createHash('sha256').update(key).digest('hex');
+  function routes(value) {
+    const handlers = new Map();
+    registerRaunaechtePreview({get(route, handler) { handlers.set(route, handler); }}, '/app',
+      { RAUNAECHTE_JANUARY_ACCESS_SHA256: value });
+    return handlers;
+  }
+  const url = '/api/rauhnaechte/januar-2027/:key/:action';
+  for (const value of [undefined, '', key, 'x'.repeat(64)]) assert.equal(routes(value).has(url), false);
+  const handlers = routes(digest);
+  assert.equal(handlers.size, 3);
+  async function invoke(handler, k, action) {
+    let result, headers;
+    await handler({params:{key:k,action}},{
+      set(h) { headers = h; },
+      status(s) { result = s; return this; },
+      end() {}
+    });
+    assert.match(headers['Cache-Control'], /no-store/);
+    assert.match(headers['X-Robots-Tag'], /noindex/);
+    assert.equal(headers['Referrer-Policy'], 'no-referrer');
+    return result;
+  }
+  for (const [route, handler] of handlers) {
+    for (const action of ['hoeren','speichern']) {
+      assert.equal(await invoke(handler, randomBytes(32).toString('base64url'), action), 404);
+      if (route !== url) assert.equal(await invoke(handler, key, action), 404);
+    }
+  }
+  assert.equal(await invoke(handlers.get(url), key, 'preview'), 404);
+});
+
+test('production January access is isolated from both existing links', async () => {
+  const routes = new Map();
+  registerRaunaechtePreview({get(route, fn) { routes.set(route, fn); }}, '/app');
+  assert.equal(routes.size, 3);
+  const january = routes.get('/api/rauhnaechte/januar-2027/:key/:action');
+  assert.equal(typeof january, 'function');
+  for (const action of ['hoeren', 'speichern']) {
+    let result;
+    await january({params: {action, key: randomBytes(32).toString('base64url')}}, {
+      set(headers) { assert.match(headers['X-Robots-Tag'], /noindex/); },
+      status(code) { result = code; return this; },
+      end() {},
+    });
+    assert.equal(result, 404);
   }
 });
