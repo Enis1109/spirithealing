@@ -73,7 +73,8 @@ test('January accepts only a separate participant key and allows deactivation', 
 test('production January access is isolated from both existing links', async () => {
   const routes = new Map();
   registerRaunaechtePreview({get(route, fn) { routes.set(route, fn); }}, '/app');
-  assert.equal(routes.size, 3);
+  assert.equal(routes.size, 4);
+  assert.equal(typeof routes.get('/api/rauhnaechte/februar-2027/:key/:action'), 'function');
   const january = routes.get('/api/rauhnaechte/januar-2027/:key/:action');
   assert.equal(typeof january, 'function');
   for (const action of ['hoeren', 'speichern']) {
@@ -84,5 +85,39 @@ test('production January access is isolated from both existing links', async () 
       end() {},
     });
     assert.equal(result, 404);
+  }
+});
+
+test('February is separately revocable and the two monthly keys are not interchangeable', async () => {
+  const hash = k => createHash('sha256').update(k).digest('hex');
+  const jan = randomBytes(32).toString('base64url');
+  const feb = randomBytes(32).toString('base64url');
+  const route = '/api/rauhnaechte/februar-2027/:key/:action';
+  function routes(value) {
+    const handlers = new Map();
+    registerRaunaechtePreview({get(path, fn) { handlers.set(path, fn); }}, '/app', {
+      RAUNAECHTE_JANUARY_ACCESS_SHA256: hash(jan),
+      RAUNAECHTE_FEBRUARY_ACCESS_SHA256: value,
+    });
+    return handlers;
+  }
+  for (const value of [undefined, '', feb, hash(jan), 'x'.repeat(64)]) {
+    const r = routes(value);
+    assert.equal(r.has(route), false);
+    assert.equal(r.size, 3);
+  }
+  const active = routes(hash(feb));
+  assert.equal(active.size, 4);
+  for (const [path, handler] of active) {
+    for (const action of ['hoeren', 'speichern', 'other']) {
+      let status;
+      const key = path === route && action !== 'other' ? jan : feb;
+      await handler({params: {key, action}}, {
+        set(headers) { assert.match(headers['Cache-Control'], /private, no-store/); },
+        status(code) { status = code; return this; },
+        end() {},
+      });
+      assert.equal(status, 404);
+    }
   }
 });
