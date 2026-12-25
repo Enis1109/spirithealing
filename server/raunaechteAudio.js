@@ -39,11 +39,12 @@ export function privateAudioPaths(base, home = homedir(), item = preview) {
 
 // Same private capability model as the replay. Only its one-way digest is
 // stored here. An explicit empty override disables this route at startup.
-const januaryAccess = {
+const participantAccess = {
   RAUNAECHTE_JANUARY_ACCESS_SHA256: process.env.RAUNAECHTE_JANUARY_ACCESS_SHA256 ?? '6d31c20c5618383e0bfebb9bbaf100d514a34584d4fafa7a46fb14d98ef5124d',
+  RAUNAECHTE_FEBRUARY_ACCESS_SHA256: process.env.RAUNAECHTE_FEBRUARY_ACCESS_SHA256 ?? '772b5558d84e9e642451ef023fc2732d94787be756b2fc848732923c2b78189b',
 };
 
-export function registerRaunaechtePreview(app, base, env = januaryAccess) {
+export function registerRaunaechtePreview(app, base, env = participantAccess) {
   registerProtectedAudio(app, base, '/api/rauhnaechte/probe/:key/:action', preview);
   registerProtectedAudio(app, base, '/api/rauhnaechte/meditation-13-wuensche/:key/:action', replay);
   const digest = env.RAUNAECHTE_JANUARY_ACCESS_SHA256;
@@ -54,6 +55,17 @@ export function registerRaunaechtePreview(app, base, env = januaryAccess) {
       name: 'Rauhnacht-1-Im-Koerper-Wurzeln-schlagen.mp3',
       bytes: 35425695,
       sha256: 'fb04aef375f24a8af01472287f6faa110273527fc2bf20dd26ce98680b267da6',
+    });
+  }
+  const february = env.RAUNAECHTE_FEBRUARY_ACCESS_SHA256;
+  if (typeof february === 'string' && /^[0-9a-f]{64}$/.test(february)
+      && ![preview.digest, replay.digest, digest, participantAccess.RAUNAECHTE_JANUARY_ACCESS_SHA256].includes(february)) {
+    registerProtectedAudio(app, base, '/api/rauhnaechte/februar-2027/:key/:action', {
+      digest: february,
+      expires: replay.expires,
+      name: 'Rauhnacht-2-Der-leisen-Fuehrung-lauschen.mp3',
+      bytes: 46411651,
+      sha256: '6c2af4932f75dca236051d492a4180f88804fd463072c7c98e48ff650608f480',
     });
   }
 }
