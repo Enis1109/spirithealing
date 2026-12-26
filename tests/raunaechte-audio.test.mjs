@@ -73,7 +73,8 @@ test('January accepts only a separate participant key and allows deactivation', 
 test('production January access is isolated from both existing links', async () => {
   const routes = new Map();
   registerRaunaechtePreview({get(route, fn) { routes.set(route, fn); }}, '/app');
-  assert.equal(routes.size, 4);
+  assert.equal(routes.size, 5);
+  assert.equal(typeof routes.get('/api/rauhnaechte/maerz-2027/:key/:action'), 'function');
   assert.equal(typeof routes.get('/api/rauhnaechte/februar-2027/:key/:action'), 'function');
   const january = routes.get('/api/rauhnaechte/januar-2027/:key/:action');
   assert.equal(typeof january, 'function');
@@ -118,6 +119,42 @@ test('February is separately revocable and the two monthly keys are not intercha
         end() {},
       });
       assert.equal(status, 404);
+    }
+  }
+});
+
+test('March uses a separate revocable participant key and rejects cross-month access', async () => {
+  const hash = value => createHash('sha256').update(value).digest('hex');
+  const keys = Array.from({ length: 3 }, () => randomBytes(32).toString('base64url'));
+  const route = '/api/rauhnaechte/maerz-2027/:key/:action';
+  function routes(march) {
+    const map = new Map();
+    registerRaunaechtePreview({get(path, fn) { map.set(path, fn); }}, '/app', {
+      RAUNAECHTE_JANUARY_ACCESS_SHA256: hash(keys[0]),
+      RAUNAECHTE_FEBRUARY_ACCESS_SHA256: hash(keys[1]),
+      RAUNAECHTE_MARCH_ACCESS_SHA256: march,
+    });
+    return map;
+  }
+  for (const value of [undefined, '', keys[2], 'z'.repeat(64), hash(keys[0]), hash(keys[1])]) {
+    const map = routes(value);
+    assert.equal(map.has(route), false);
+    assert.equal(map.size, 4);
+  }
+  const active = routes(hash(keys[2]));
+  assert.equal(active.size, 5);
+  for (const [path, handler] of active) {
+    for (const action of ['hoeren', 'speichern', 'other']) {
+      const testKeys = path === route && action !== 'other' ? keys.slice(0, 2) : [keys[2]];
+      for (const key of testKeys) {
+        let status;
+        await handler({params: {key, action}}, {
+          set(headers) { assert.match(headers['Cache-Control'], /private, no-store/); },
+          status(code) { status = code; return this; },
+          end() {},
+        });
+        assert.equal(status, 404);
+      }
     }
   }
 });

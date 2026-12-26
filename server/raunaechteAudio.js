@@ -42,6 +42,7 @@ export function privateAudioPaths(base, home = homedir(), item = preview) {
 const participantAccess = {
   RAUNAECHTE_JANUARY_ACCESS_SHA256: process.env.RAUNAECHTE_JANUARY_ACCESS_SHA256 ?? '6d31c20c5618383e0bfebb9bbaf100d514a34584d4fafa7a46fb14d98ef5124d',
   RAUNAECHTE_FEBRUARY_ACCESS_SHA256: process.env.RAUNAECHTE_FEBRUARY_ACCESS_SHA256 ?? '772b5558d84e9e642451ef023fc2732d94787be756b2fc848732923c2b78189b',
+  RAUNAECHTE_MARCH_ACCESS_SHA256: process.env.RAUNAECHTE_MARCH_ACCESS_SHA256 ?? '7d869a4f225f2358dc26638516ac8fe481c83c331d8b2112d79ae4ea0b960d98',
 };
 
 export function registerRaunaechtePreview(app, base, env = participantAccess) {
@@ -66,6 +67,19 @@ export function registerRaunaechtePreview(app, base, env = participantAccess) {
       name: 'Rauhnacht-2-Der-leisen-Fuehrung-lauschen.mp3',
       bytes: 46411651,
       sha256: '6c2af4932f75dca236051d492a4180f88804fd463072c7c98e48ff650608f480',
+    });
+  }
+  const march = env.RAUNAECHTE_MARCH_ACCESS_SHA256;
+  if (typeof march === 'string' && /^[0-9a-f]{64}$/.test(march)
+      && ![preview.digest, replay.digest, digest, february,
+        participantAccess.RAUNAECHTE_JANUARY_ACCESS_SHA256,
+        participantAccess.RAUNAECHTE_FEBRUARY_ACCESS_SHA256].includes(march)) {
+    registerProtectedAudio(app, base, '/api/rauhnaechte/maerz-2027/:key/:action', {
+      digest: march,
+      expires: replay.expires,
+      name: 'Rauhnacht-3-Dem-inneren-Ja-folgen.mp3',
+      bytes: 47525891,
+      sha256: '447e07427cd815d98256e30b1344620b9cdb400251685653ea63cf66aff52efe',
     });
   }
 }
