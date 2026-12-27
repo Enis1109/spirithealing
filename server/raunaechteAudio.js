@@ -43,6 +43,7 @@ const participantAccess = {
   RAUNAECHTE_JANUARY_ACCESS_SHA256: process.env.RAUNAECHTE_JANUARY_ACCESS_SHA256 ?? '6d31c20c5618383e0bfebb9bbaf100d514a34584d4fafa7a46fb14d98ef5124d',
   RAUNAECHTE_FEBRUARY_ACCESS_SHA256: process.env.RAUNAECHTE_FEBRUARY_ACCESS_SHA256 ?? '772b5558d84e9e642451ef023fc2732d94787be756b2fc848732923c2b78189b',
   RAUNAECHTE_MARCH_ACCESS_SHA256: process.env.RAUNAECHTE_MARCH_ACCESS_SHA256 ?? '7d869a4f225f2358dc26638516ac8fe481c83c331d8b2112d79ae4ea0b960d98',
+  RAUNAECHTE_APRIL_ACCESS_SHA256: process.env.RAUNAECHTE_APRIL_ACCESS_SHA256 ?? '1168d3ca18635a6a7e90c8340f78da851379d72fca929ea8a0b22d846dd6d688',
 };
 
 export function registerRaunaechtePreview(app, base, env = participantAccess) {
@@ -80,6 +81,20 @@ export function registerRaunaechtePreview(app, base, env = participantAccess) {
       name: 'Rauhnacht-3-Dem-inneren-Ja-folgen.mp3',
       bytes: 47525891,
       sha256: '447e07427cd815d98256e30b1344620b9cdb400251685653ea63cf66aff52efe',
+    });
+  }
+  const april = env.RAUNAECHTE_APRIL_ACCESS_SHA256;
+  if (typeof april === 'string' && /^[0-9a-f]{64}$/.test(april)
+      && ![preview.digest, replay.digest, digest, february, march,
+        participantAccess.RAUNAECHTE_JANUARY_ACCESS_SHA256,
+        participantAccess.RAUNAECHTE_FEBRUARY_ACCESS_SHA256,
+        participantAccess.RAUNAECHTE_MARCH_ACCESS_SHA256].includes(april)) {
+    registerProtectedAudio(app, base, '/api/rauhnaechte/april-2027/:key/:action', {
+      digest: april,
+      expires: replay.expires,
+      name: 'Rauhnacht-4-Den-ersten-Schritt-verkoerpern.mp3',
+      bytes: 38267757,
+      sha256: 'ae5fa7c19a6b39074b0f30520737096485673c61e432590c35f96e5dac2ece0b',
     });
   }
 }
