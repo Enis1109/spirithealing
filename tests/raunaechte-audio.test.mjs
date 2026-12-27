@@ -73,7 +73,8 @@ test('January accepts only a separate participant key and allows deactivation', 
 test('production January access is isolated from both existing links', async () => {
   const routes = new Map();
   registerRaunaechtePreview({get(route, fn) { routes.set(route, fn); }}, '/app');
-  assert.equal(routes.size, 5);
+  assert.equal(routes.size, 6);
+  assert.equal(typeof routes.get('/api/rauhnaechte/april-2027/:key/:action'), 'function');
   assert.equal(typeof routes.get('/api/rauhnaechte/maerz-2027/:key/:action'), 'function');
   assert.equal(typeof routes.get('/api/rauhnaechte/februar-2027/:key/:action'), 'function');
   const january = routes.get('/api/rauhnaechte/januar-2027/:key/:action');
@@ -146,6 +147,43 @@ test('March uses a separate revocable participant key and rejects cross-month ac
   for (const [path, handler] of active) {
     for (const action of ['hoeren', 'speichern', 'other']) {
       const testKeys = path === route && action !== 'other' ? keys.slice(0, 2) : [keys[2]];
+      for (const key of testKeys) {
+        let status;
+        await handler({params: {key, action}}, {
+          set(headers) { assert.match(headers['Cache-Control'], /private, no-store/); },
+          status(code) { status = code; return this; },
+          end() {},
+        });
+        assert.equal(status, 404);
+      }
+    }
+  }
+});
+
+test('April uses a separate revocable participant key and rejects cross-month access', async () => {
+  const hash = value => createHash('sha256').update(value).digest('hex');
+  const keys = Array.from({ length: 4 }, () => randomBytes(32).toString('base64url'));
+  const route = '/api/rauhnaechte/april-2027/:key/:action';
+  function routes(april) {
+    const map = new Map();
+    registerRaunaechtePreview({get(path, fn) { map.set(path, fn); }}, '/app', {
+      RAUNAECHTE_JANUARY_ACCESS_SHA256: hash(keys[0]),
+      RAUNAECHTE_FEBRUARY_ACCESS_SHA256: hash(keys[1]),
+      RAUNAECHTE_MARCH_ACCESS_SHA256: hash(keys[2]),
+      RAUNAECHTE_APRIL_ACCESS_SHA256: april,
+    });
+    return map;
+  }
+  for (const value of [undefined, '', keys[3], 'z'.repeat(64), hash(keys[0]), hash(keys[1]), hash(keys[2])]) {
+    const map = routes(value);
+    assert.equal(map.has(route), false);
+    assert.equal(map.size, 5);
+  }
+  const active = routes(hash(keys[3]));
+  assert.equal(active.size, 6);
+  for (const [path, handler] of active) {
+    for (const action of ['hoeren', 'speichern', 'other']) {
+      const testKeys = path === route && action !== 'other' ? keys.slice(0, 3) : [keys[3]];
       for (const key of testKeys) {
         let status;
         await handler({params: {key, action}}, {
