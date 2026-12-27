@@ -43,7 +43,7 @@ const participantAccess = {
   RAUNAECHTE_JANUARY_ACCESS_SHA256: process.env.RAUNAECHTE_JANUARY_ACCESS_SHA256 ?? '6d31c20c5618383e0bfebb9bbaf100d514a34584d4fafa7a46fb14d98ef5124d',
   RAUNAECHTE_FEBRUARY_ACCESS_SHA256: process.env.RAUNAECHTE_FEBRUARY_ACCESS_SHA256 ?? '772b5558d84e9e642451ef023fc2732d94787be756b2fc848732923c2b78189b',
   RAUNAECHTE_MARCH_ACCESS_SHA256: process.env.RAUNAECHTE_MARCH_ACCESS_SHA256 ?? '7d869a4f225f2358dc26638516ac8fe481c83c331d8b2112d79ae4ea0b960d98',
-  RAUNAECHTE_APRIL_ACCESS_SHA256: process.env.RAUNAECHTE_APRIL_ACCESS_SHA256 ?? '1168d3ca18635a6a7e90c8340f78da851379d72fca929ea8a0b22d846dd6d688',
+  RAUNAECHTE_APRIL_ACCESS_SHA256: process.env.RAUNAECHTE_APRIL_ACCESS_SHA256 ?? 'a44eebeef3e306d447a6d72de394311e633016e6390f700cc482dc0714a2c0dd',
 };
 
 export function registerRaunaechtePreview(app, base, env = participantAccess) {
@@ -92,9 +92,9 @@ export function registerRaunaechtePreview(app, base, env = participantAccess) {
     registerProtectedAudio(app, base, '/api/rauhnaechte/april-2027/:key/:action', {
       digest: april,
       expires: replay.expires,
-      name: 'Rauhnacht-4-Den-ersten-Schritt-verkoerpern.mp3',
-      bytes: 38267757,
-      sha256: 'ae5fa7c19a6b39074b0f30520737096485673c61e432590c35f96e5dac2ece0b',
+      name: 'Rauhnacht-4-April-Den-ersten-Schritt-verkoerpern-Neu.mp3',
+      bytes: 38842989,
+      sha256: '374d271a23c5cc0d9244926cd0d7de2d793d88abbf31d88ed3a20929d7fc7bf2',
     });
   }
 }
