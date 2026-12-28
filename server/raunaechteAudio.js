@@ -44,6 +44,7 @@ const participantAccess = {
   RAUNAECHTE_FEBRUARY_ACCESS_SHA256: process.env.RAUNAECHTE_FEBRUARY_ACCESS_SHA256 ?? '772b5558d84e9e642451ef023fc2732d94787be756b2fc848732923c2b78189b',
   RAUNAECHTE_MARCH_ACCESS_SHA256: process.env.RAUNAECHTE_MARCH_ACCESS_SHA256 ?? '7d869a4f225f2358dc26638516ac8fe481c83c331d8b2112d79ae4ea0b960d98',
   RAUNAECHTE_APRIL_ACCESS_SHA256: process.env.RAUNAECHTE_APRIL_ACCESS_SHA256 ?? 'a44eebeef3e306d447a6d72de394311e633016e6390f700cc482dc0714a2c0dd',
+  RAUNAECHTE_MAY_ACCESS_SHA256: process.env.RAUNAECHTE_MAY_ACCESS_SHA256 ?? 'b6ab603b5b4c53f72cecec3bff5a256f416b054cadc5ae7c3b2de62a8bd9ee18',
 };
 
 export function registerRaunaechtePreview(app, base, env = participantAccess) {
@@ -95,6 +96,21 @@ export function registerRaunaechtePreview(app, base, env = participantAccess) {
       name: 'Rauhnacht-4-April-Den-ersten-Schritt-verkoerpern-Neu.mp3',
       bytes: 38842989,
       sha256: '374d271a23c5cc0d9244926cd0d7de2d793d88abbf31d88ed3a20929d7fc7bf2',
+    });
+  }
+  const may = env.RAUNAECHTE_MAY_ACCESS_SHA256;
+  if (typeof may === 'string' && /^[0-9a-f]{64}$/.test(may)
+      && ![preview.digest, replay.digest, digest, february, march, april,
+        participantAccess.RAUNAECHTE_JANUARY_ACCESS_SHA256,
+        participantAccess.RAUNAECHTE_FEBRUARY_ACCESS_SHA256,
+        participantAccess.RAUNAECHTE_MARCH_ACCESS_SHA256,
+        participantAccess.RAUNAECHTE_APRIL_ACCESS_SHA256].includes(may)) {
+    registerProtectedAudio(app, base, '/api/rauhnaechte/mai-2027/:key/:action', {
+      digest: may,
+      expires: replay.expires,
+      name: 'Rauhnacht-5-Freude-in-die-Umsetzung-holen.mp3',
+      bytes: 48983910,
+      sha256: 'f262222f4aafc8284f156c8fb0161be0c09929eaddeb76514f8f25b0ec8b8948',
     });
   }
 }
