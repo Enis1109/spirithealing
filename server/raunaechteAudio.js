@@ -47,6 +47,7 @@ const participantAccess = {
   RAUNAECHTE_MAY_ACCESS_SHA256: process.env.RAUNAECHTE_MAY_ACCESS_SHA256 ?? 'b6ab603b5b4c53f72cecec3bff5a256f416b054cadc5ae7c3b2de62a8bd9ee18',
   RAUNAECHTE_JUNE_ACCESS_SHA256: process.env.RAUNAECHTE_JUNE_ACCESS_SHA256 ?? '7f3d5e0645b470e12a75530cc5d156363ad6f9fa8c44bbde1ea8a2cbd787aeff',
   RAUNAECHTE_JULY_ACCESS_SHA256: process.env.RAUNAECHTE_JULY_ACCESS_SHA256 ?? '2bfa8b08fb214b65afaa76d0015c99255997414c50aff1c0a78950c63c732835',
+  RAUNAECHTE_AUGUST_ACCESS_SHA256: process.env.RAUNAECHTE_AUGUST_ACCESS_SHA256 ?? 'f765a2d98e2b098820cbdc27517793bd338e21a12642142528dbc4c381fd164a',
 };
 
 export function registerRaunaechtePreview(app, base, env = participantAccess) {
@@ -146,6 +147,24 @@ export function registerRaunaechtePreview(app, base, env = participantAccess) {
       name: 'Rauhnacht-7-Die-eigene-Gabe-naehren.mp3',
       bytes: 48281811,
       sha256: '993eb011f1452669e84badd9759eba2f4921445218f267d6de3a73bfe39482af',
+    });
+  }
+  const august = env.RAUNAECHTE_AUGUST_ACCESS_SHA256;
+  if (typeof august === 'string' && /^[0-9a-f]{64}$/.test(august)
+      && ![preview.digest, replay.digest, digest, february, march, april, may, june, july,
+        participantAccess.RAUNAECHTE_JANUARY_ACCESS_SHA256,
+        participantAccess.RAUNAECHTE_FEBRUARY_ACCESS_SHA256,
+        participantAccess.RAUNAECHTE_MARCH_ACCESS_SHA256,
+        participantAccess.RAUNAECHTE_APRIL_ACCESS_SHA256,
+        participantAccess.RAUNAECHTE_MAY_ACCESS_SHA256,
+        participantAccess.RAUNAECHTE_JUNE_ACCESS_SHA256,
+        participantAccess.RAUNAECHTE_JULY_ACCESS_SHA256].includes(august)) {
+    registerProtectedAudio(app, base, '/api/rauhnaechte/august-2027/:key/:action', {
+      digest: august,
+      expires: replay.expires,
+      name: 'Rauhnacht-8-Das-Herz-sichtbar-machen.mp3',
+      bytes: 41060085,
+      sha256: '0f0e52435796e0ef260f42001dc90a275c3838b45dbd9a7887942b699532a2ec',
     });
   }
 }
