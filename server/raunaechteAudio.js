@@ -48,6 +48,7 @@ const participantAccess = {
   RAUNAECHTE_JUNE_ACCESS_SHA256: process.env.RAUNAECHTE_JUNE_ACCESS_SHA256 ?? '7f3d5e0645b470e12a75530cc5d156363ad6f9fa8c44bbde1ea8a2cbd787aeff',
   RAUNAECHTE_JULY_ACCESS_SHA256: process.env.RAUNAECHTE_JULY_ACCESS_SHA256 ?? '2bfa8b08fb214b65afaa76d0015c99255997414c50aff1c0a78950c63c732835',
   RAUNAECHTE_AUGUST_ACCESS_SHA256: process.env.RAUNAECHTE_AUGUST_ACCESS_SHA256 ?? 'f765a2d98e2b098820cbdc27517793bd338e21a12642142528dbc4c381fd164a',
+  RAUNAECHTE_SEPTEMBER_ACCESS_SHA256: process.env.RAUNAECHTE_SEPTEMBER_ACCESS_SHA256 ?? 'a164871a77522c667e6a361f6b3545da475ac38702d1b412299a52743f47a028',
 };
 
 export function registerRaunaechtePreview(app, base, env = participantAccess) {
@@ -165,6 +166,25 @@ export function registerRaunaechtePreview(app, base, env = participantAccess) {
       name: 'Rauhnacht-8-Das-Herz-sichtbar-machen.mp3',
       bytes: 41060085,
       sha256: '0f0e52435796e0ef260f42001dc90a275c3838b45dbd9a7887942b699532a2ec',
+    });
+  }
+  const september = env.RAUNAECHTE_SEPTEMBER_ACCESS_SHA256;
+  if (typeof september === 'string' && /^[0-9a-f]{64}$/.test(september)
+      && ![preview.digest, replay.digest, digest, february, march, april, may, june, july, august,
+        participantAccess.RAUNAECHTE_JANUARY_ACCESS_SHA256,
+        participantAccess.RAUNAECHTE_FEBRUARY_ACCESS_SHA256,
+        participantAccess.RAUNAECHTE_MARCH_ACCESS_SHA256,
+        participantAccess.RAUNAECHTE_APRIL_ACCESS_SHA256,
+        participantAccess.RAUNAECHTE_MAY_ACCESS_SHA256,
+        participantAccess.RAUNAECHTE_JUNE_ACCESS_SHA256,
+        participantAccess.RAUNAECHTE_JULY_ACCESS_SHA256,
+        participantAccess.RAUNAECHTE_AUGUST_ACCESS_SHA256].includes(september)) {
+    registerProtectedAudio(app, base, '/api/rauhnaechte/september-2027/:key/:action', {
+      digest: september,
+      expires: replay.expires,
+      name: 'Rauhnacht-9-Erkennen-was-mich-beim-Dranbleiben-traegt.mp3',
+      bytes: 38864424,
+      sha256: '4966bc1d31aef89fda67166904f4b130590f8363cb27ac13229195fe58d614e6',
     });
   }
 }
