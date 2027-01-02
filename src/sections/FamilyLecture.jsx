@@ -68,7 +68,7 @@ export const FamilyLecture = () => {
                     <p className="mt-4 leading-8">In unserem Vortrag schauen wir auf familiäre Rollen, Verantwortung und den eigenen Platz. Du lernst kennen, wie wir eine Aufstellung gemeinsam begleiten und was es bedeutet, als Stellvertreterin oder Stellvertreter mitzuwirken.</p>
                     <section className="mt-8 border-t border-[#d7ddd0] pt-7">
                         <h2 className="font-serif text-2xl">Vom Kennenlernen zur Aufstellungsarbeit in Berlin.</h2>
-                        <p className="mt-4 leading-8">Der Vortrag findet online statt. Unsere Aufstellungstage finden in Berlin-Kreuzberg statt: am 12. und 13. Dezember 2026 sowie am 30. und 31. Januar 2027. Jeder Tag ist einzeln buchbar, als Stellvertretung oder mit eigener Aufstellung.</p>
+                        <p className="mt-4 leading-8">Der Vortrag findet online statt. Unsere Aufstellungstage finden in Berlin-Kreuzberg statt: am 30. und 31. Januar 2027. Jeder Tag ist einzeln buchbar, als Stellvertretung oder mit eigener Aufstellung.</p>
                         <Link to="/berlin-live" className="mt-4 inline-block font-semibold underline underline-offset-4">Berliner Termine ansehen</Link>
                     </section>
                     <p className="mt-7 text-sm leading-7">Du brauchst keine Vorkenntnisse. Der Vortrag ist kostenlos; eine Buchung für einen Aufstellungstag ist dafür nicht nötig.</p>
