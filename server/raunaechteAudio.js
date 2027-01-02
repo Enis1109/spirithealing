@@ -50,6 +50,7 @@ const participantAccess = {
   RAUNAECHTE_AUGUST_ACCESS_SHA256: process.env.RAUNAECHTE_AUGUST_ACCESS_SHA256 ?? 'f765a2d98e2b098820cbdc27517793bd338e21a12642142528dbc4c381fd164a',
   RAUNAECHTE_SEPTEMBER_ACCESS_SHA256: process.env.RAUNAECHTE_SEPTEMBER_ACCESS_SHA256 ?? 'a164871a77522c667e6a361f6b3545da475ac38702d1b412299a52743f47a028',
   RAUNAECHTE_OCTOBER_ACCESS_SHA256: process.env.RAUNAECHTE_OCTOBER_ACCESS_SHA256 ?? 'c622f11893021d941dc93d4f6e67bbea82beb3e54192a867ab0199e61514b56a',
+  RAUNAECHTE_DECEMBER_ACCESS_SHA256: process.env.RAUNAECHTE_DECEMBER_ACCESS_SHA256 ?? '20a1272897b45bc2654027601643256a75c420f8c86d6aba142278aa402f841b',
 };
 
 export function registerRaunaechtePreview(app, base, env = participantAccess) {
@@ -206,6 +207,27 @@ export function registerRaunaechtePreview(app, base, env = participantAccess) {
       name: 'Rauhnacht-10-Meine-Wahrheit-in-Verbindung-aussprechen.mp3',
       bytes: 41804525,
       sha256: '4105a9f17142253504acc62282ac075b5dd10df339157ff59a9f5522e479aed5',
+    });
+  }
+  const december = env.RAUNAECHTE_DECEMBER_ACCESS_SHA256;
+  if (typeof december === 'string' && /^[0-9a-f]{64}$/.test(december)
+      && ![preview.digest, replay.digest, digest, february, march, april, may, june, july, august, september, october,
+        participantAccess.RAUNAECHTE_JANUARY_ACCESS_SHA256,
+        participantAccess.RAUNAECHTE_FEBRUARY_ACCESS_SHA256,
+        participantAccess.RAUNAECHTE_MARCH_ACCESS_SHA256,
+        participantAccess.RAUNAECHTE_APRIL_ACCESS_SHA256,
+        participantAccess.RAUNAECHTE_MAY_ACCESS_SHA256,
+        participantAccess.RAUNAECHTE_JUNE_ACCESS_SHA256,
+        participantAccess.RAUNAECHTE_JULY_ACCESS_SHA256,
+        participantAccess.RAUNAECHTE_AUGUST_ACCESS_SHA256,
+        participantAccess.RAUNAECHTE_SEPTEMBER_ACCESS_SHA256,
+        participantAccess.RAUNAECHTE_OCTOBER_ACCESS_SHA256].includes(december)) {
+    registerProtectedAudio(app, base, '/api/rauhnaechte/dezember-2027/:key/:action', {
+      digest: december,
+      expires: replay.expires,
+      name: 'Rauhnacht-12-Die-Essenz-im-Alltag-leben.mp3',
+      bytes: 42476273,
+      sha256: 'c31e7cc21d7ce6c0032aca8b7f126dde0d535d91b2f664cfed2dca071f021c2b',
     });
   }
 }
