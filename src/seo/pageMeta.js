@@ -1,4 +1,4 @@
-import { constellationCapacity, constellationDays, constellationPlace, constellationTime, constellationTicketPrices, constellationDate, constellationDayPath, isConstellationPath } from "../content/constellationDays.js"
+import { constellationCapacity, constellationDays, upcomingConstellationDays, constellationPlace, constellationTime, constellationTicketPrices, constellationDate, constellationDayPath, isConstellationPath } from "../content/constellationDays.js"
 
 export const siteUrl = "https://spirit-healing.tr"
 export const organizationId = `${siteUrl}/#organization`
@@ -75,7 +75,7 @@ export const pageMeta = {
     },
     "/berlin-live": {
       title: "Live-Aufstellung in Berlin: Termine & Plätze | Spirit Healing",
-      description: "Aufstellungsarbeit in Berlin-Kreuzberg mit Sabine und Selcan: 12./13. Dezember 2026 und 30./31. Januar 2027, 10–19 Uhr. Türkisch oder Deutsch. Tickets: 22 €, 44 € oder 160 €.",
+      description: "Aufstellungsarbeit in Berlin-Kreuzberg mit Sabine und Selcan: 30./31. Januar 2027, 10–19 Uhr. Türkisch oder Deutsch. Tickets: 22 €, 44 € oder 160 €.",
       ...berlinImage,
     },
     "/13-wochen-programm": {
@@ -177,7 +177,7 @@ export const pageMeta = {
     },
     "/berlin-live": {
       title: "Berlin’de canlı dizim: tarihler ve kontenjan | Spirit Healing",
-      description: "Berlin-Kreuzberg’de Sabine ve Selcan ile dizim çalışması: 12/13 Aralık 2026 ve 30/31 Ocak 2027, 10:00–19:00. Türkçe veya Almanca. Günlük ücret: 22 €, 44 € ya da 160 €.",
+      description: "Berlin-Kreuzberg’de Sabine ve Selcan ile dizim çalışması: 30/31 Ocak 2027, 10:00–19:00. Türkçe veya Almanca. Günlük ücret: 22 €, 44 € ya da 160 €.",
       ...berlinImage,
       imageAlt: "Spirit Healing ile Berlin’de aile ve sistem dizimi",
     },
@@ -235,7 +235,7 @@ export const indexablePaths = Object.freeze([
   "/vortraege-seminare",
   "/aufstellungsarbeit",
   "/berlin-live",
-  ...constellationDays.map(day => `/berlin-live/${day.id}`),
+  ...upcomingConstellationDays.map(day => `/berlin-live/${day.id}`),
   "/13-wochen-programm",
   "/vortrag-13-wochen-programm",
   "/live-vortrag",
@@ -265,6 +265,7 @@ export const metadataForPath = (pathname, language = "de") => {
   if (day) {
     const date = constellationDate(day.date, language).replace(/^[^,]+, /u, "")
     return { ...berlinImage, pathname: normalizedPath, notFound: false,
+      ...(upcomingConstellationDays.includes(day) ? {} : { noindex: true }),
       title: language === "tr" ? `${date} · Berlin dizim günü | Spirit Healing` : `${date} · Aufstellung in Berlin | Spirit Healing`,
       description: language === "tr"
         ? `${date}: Sabine ve Selcan ile ${day.language === "tr" ? "Türkçe" : "Almanca"} dizim çalışması. Berlin-Kreuzberg, 10:00–19:00. Temsilci 22 € veya 44 €, kendi dizimi 160 €.`
@@ -461,7 +462,7 @@ export const structuredDataForPath = (pathname, language = "de", providedMeta) =
       name: constellationPlace,
       address: { "@type": "PostalAddress", addressLocality: constellationPlace, addressCountry: "DE" },
     } : undefined
-    const eventDays = normalizedPath === "/berlin-live" ? constellationDays : constellationDays.filter(day => normalizedPath === `/berlin-live/${day.id}`)
+    const eventDays = normalizedPath === "/berlin-live" ? upcomingConstellationDays : constellationDays.filter(day => normalizedPath === `/berlin-live/${day.id}`)
     graph.push(...eventDays.map((day) => ({
       "@type": "Event",
       "@id": `${siteUrl}${constellationDayPath(day, language)}#event`,
