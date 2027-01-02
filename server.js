@@ -1,3 +1,4 @@
+import { registerRauhnachtskalenderInfo } from "./server/rauhnachtskalenderInfo.js";
 import { registerRaunaechtePreview } from "./server/raunaechteAudio.js";
 import { createRequestOrigins } from "./server/requestOrigins.js";
 import { registerContactRoutes } from "./server/contactRequests.js";
@@ -1943,6 +1944,8 @@ app.get("/", (request, response, next) => {
     if (!campaignParams.has("utm_campaign")) campaignParams.set("utm_campaign", "free_member_funnel");
     return response.redirect(302, `/gratis-meditationen?${campaignParams.toString()}`);
 });
+
+registerRauhnachtskalenderInfo(app, distDirectory);
 
 app.use(express.static(distDirectory, {
     index: false,
