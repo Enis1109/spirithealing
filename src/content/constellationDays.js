@@ -5,6 +5,8 @@ export const constellationDays = [
   { id: "2027-01-31", language: "de", date: "2027-01-31", links: { returning: "https://book.stripe.com/eVqbJ3b7Yg8R7t9fo383C18?prefilled_promo_code=VERBUNDEN22&locale=de", new: "https://book.stripe.com/eVqbJ3b7Yg8R7t9fo383C18?locale=de", own: "https://book.stripe.com/cNi3cx6RI7Cl3cTa3J83C19?locale=de" } },
 ]
 
+export const upcomingConstellationDays = constellationDays.filter(({ id }) => id === "2027-01-30" || id === "2027-01-31")
+
 export const constellationTicketPrices = {
   returning: 22,
   new: 44,
