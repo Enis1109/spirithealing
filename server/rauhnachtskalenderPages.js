@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 const escapeHtml=text=>String(text).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const landingTemplate=()=>readFileSync(new URL('./rauhnachtskalender-assets/landing.html',import.meta.url),'utf8');
 export function calendarLandingReady(){
-  try{const template=landingTemplate();return ['{{NONCE}}','{{CONTRACT_VERSION}}','{{ORDER_TERMS}}','{{CHECKOUT_SUMMARY}}','/api/rauhnachtskalender/checkout'].every(s=>template.includes(s));}
+  try{const template=landingTemplate();return ['{{NONCE}}','{{CONTRACT_VERSION}}','{{ORDER_TERMS}}','{{CHECKOUT_SUMMARY}}','{{DIGITAL_CONSENT}}','/api/rauhnachtskalender/checkout'].every(s=>template.includes(s));}
   catch{return false;}
 }
 
@@ -14,8 +14,8 @@ function landingPage(res,config) {
   res.set('Content-Security-Policy', `default-src 'none'; script-src 'nonce-${nonce}'; style-src 'nonce-${nonce}' 'self'; style-src-attr 'unsafe-inline'; img-src 'self'; font-src 'self'; connect-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'`);
   const snapshot=makeCalendarContractSnapshot(config);
   const values={NONCE:nonce,DELIVERY:escapeHtml(snapshot.delivery),ORDER_TERMS:escapeHtml(snapshot.terms),
-    TAX_NOTICE:escapeHtml(snapshot.taxNotice),CHECKOUT_SUMMARY:escapeHtml(snapshot.summary),CONTRACT_VERSION:escapeHtml(snapshot.version)};
-  const html=landingTemplate().replace(/\{\{(NONCE|DELIVERY|ORDER_TERMS|TAX_NOTICE|CHECKOUT_SUMMARY|CONTRACT_VERSION)\}\}/g,(_match,key)=>values[key]);
+    TAX_NOTICE:escapeHtml(snapshot.taxNotice),CHECKOUT_SUMMARY:escapeHtml(snapshot.summary),CONTRACT_VERSION:escapeHtml(snapshot.version),DIGITAL_CONSENT:escapeHtml(snapshot.digitalConsentText)};
+  const html=landingTemplate().replace(/\{\{(NONCE|DELIVERY|ORDER_TERMS|TAX_NOTICE|CHECKOUT_SUMMARY|CONTRACT_VERSION|DIGITAL_CONSENT)\}\}/g,(_match,key)=>values[key]);
   res.type('html').send(html);
 }
 import { calendarHeaders, makeCalendarContractSnapshot } from './rauhnachtskalender.js';
