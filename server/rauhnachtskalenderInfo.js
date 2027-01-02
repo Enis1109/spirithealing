@@ -12,11 +12,13 @@ const assets = new Set([
 ]);
 
 // Public information only: no checkout handler, no mail, no database.
-export function registerRauhnachtskalenderInfo(app, distDirectory) {
+export function registerRauhnachtskalenderInfo(app, distDirectory, {withdrawalEnabled=false}={}) {
   const pageDirectory = path.join(distDirectory, 'rauhnachtskalender');
   app.get([route, route+'/', route+'/index.html'], async (_req, res) => {
     try {
-      const source = await readFile(path.join(pageDirectory, 'index.html'), 'utf8');
+      let source = await readFile(path.join(pageDirectory, 'index.html'), 'utf8');
+      // Keep the legal withdrawal link accessible during a later pause of paid bookings.
+      if(withdrawalEnabled) source=source.replace('</header>','</header><div class="wrap" style="padding-top:1rem"><a class="button ghost" href="/rauhnachtskalender/widerruf">Vertrag widerrufen</a></div>');
       const inlineScripts = [...source.matchAll(/<script>([\s\S]*?)<\/script>/g)];
       if (inlineScripts.length !== 1) return res.sendStatus(503);
       // Exact gallery script only. No remote scripts, form actions, or browser network APIs.

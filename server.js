@@ -1,3 +1,6 @@
+import { withdrawalConfig, initializeWithdrawals, createWithdrawalStore, createWithdrawalService, registerCalendarWithdrawal, withdrawalWorker } from "./server/rauhnachtskalenderWithdrawal.js";
+import { calendarConfig, stripeForCalendar, verifyCalendarSellerAccount, initializeCalendarOrders, createCalendarStore, createCalendarService, registerCalendarWebhook, registerCalendarApi, calendarWorker } from "./server/rauhnachtskalender.js";
+import { registerCalendarPages, calendarLandingReady } from "./server/rauhnachtskalenderPages.js";
 import { registerRauhnachtskalenderInfo } from "./server/rauhnachtskalenderInfo.js";
 import { registerRaunaechtePreview } from "./server/raunaechteAudio.js";
 import { createRequestOrigins } from "./server/requestOrigins.js";
@@ -12,7 +15,7 @@ import express from "express";
 import { rateLimit } from "express-rate-limit";
 import { database, initializeDatabase } from "./server/database.js";
 import { createClosingService, initializeClosingQuestionnaire, registerClosingRoutes } from './server/closingQuestionnaire.js';
-import { sendClosingNotification, sendClosingConfirmation } from './server/mailer.js';
+import { sendClosingNotification, sendClosingConfirmation, sendCalendarIntake, sendCalendarWithdrawalReceipt } from './server/mailer.js';
 import { createExperienceService, initializeExperienceGroup } from './server/experienceGroup.js';
 import { registerExperienceRoutes } from './server/experienceRoutes.js';
 import { createExperienceMeditationService, initializeExperienceMeditations, registerExperienceMeditationRoutes } from './server/experienceMeditations.js';
@@ -247,6 +250,28 @@ const berlinWebhookSettings = berlinWebhookConfig(process.env);
 registerBerlinWebhook(app, { db: database, config: berlinWebhookSettings,
     recordPurchase: recordRaunaechtePurchase,
     ready: async () => { await startupPromise; return !startupError; } });
+// A separate product; raw-body Stripe route precedes JSON parsing. Off by default.
+const calendarSettings = calendarConfig(process.env);
+let calendarStripe = null;
+let calendarService = null;
+if (calendarSettings.enabled) {
+    try {
+        calendarStripe = stripeForCalendar(calendarSettings);
+        calendarService = createCalendarService({
+            store: createCalendarStore(database), stripe: calendarStripe, config: calendarSettings, sendIntake: sendCalendarIntake,
+        });
+    } catch { console.error("Rauhnachtskalender: Stripe configuration unavailable; checkout stays disabled"); }
+}
+const withdrawalSettings = withdrawalConfig(process.env);
+const withdrawalService = withdrawalSettings.enabled ? createWithdrawalService({
+    config: withdrawalSettings, store: createWithdrawalStore(database), sendReceipt: sendCalendarWithdrawalReceipt,
+}) : null;
+let withdrawalReady = false;
+const withdrawalIsReady=async()=>{ await startupPromise; return !startupError && withdrawalReady; };
+let calendarReady = false;
+const calendarIsReady = async () => { await startupPromise; return !startupError && calendarReady &&
+    (!calendarSettings.expectedLive || withdrawalReady); };
+registerCalendarWebhook(app, {config: calendarSettings, stripe: calendarStripe, service: calendarService, ready: calendarIsReady});
 // GHSA-27r3-jxmh-p828: browser/API clients send uncompressed bodies. Reject encoded
 // requests before decompression; do not weaken limits or run a broad package update.
 app.use(express.json({ limit: "64kb", type: "application/json", inflate: false }));
@@ -346,6 +371,10 @@ const getAdminMember = async (request, response) => {
     }
     return member;
 };
+registerCalendarApi(app, {config: calendarSettings, service: calendarService, ready: calendarIsReady,
+    limiter: submissionLimiter, getAdminMember});
+registerCalendarPages(app, {config: calendarSettings, ready: calendarIsReady, getAdminMember});
+registerCalendarWithdrawal(app, {config: withdrawalSettings, service: withdrawalService, ready: withdrawalIsReady, limiter: submissionLimiter, getAdminMember});
 const siteMeasurementConfigured = ['local','staging','production'].includes(process.env.SITE_MEASUREMENT_ENVIRONMENT);
 const siteMeasurementEnvironment = siteMeasurementConfigured ? process.env.SITE_MEASUREMENT_ENVIRONMENT : 'production';
 const siteMeasurementEnabled = process.env.SITE_MEASUREMENT_ENABLED === 'true'
@@ -1945,7 +1974,7 @@ app.get("/", (request, response, next) => {
     return response.redirect(302, `/gratis-meditationen?${campaignParams.toString()}`);
 });
 
-registerRauhnachtskalenderInfo(app, distDirectory);
+registerRauhnachtskalenderInfo(app, distDirectory, {withdrawalEnabled:withdrawalSettings.enabled});
 
 app.use(express.static(distDirectory, {
     index: false,
@@ -1989,6 +2018,20 @@ const initializeServices = async () => {
     memberWiedergeburtPath = meditations.wiedergeburt;
     memberIchBinLichtPath = meditations.ichBinLicht;
     await initializeDatabase();
+    if (withdrawalSettings.invalid) console.error("Rauhnachtskalender: withdrawal configuration incomplete; checkout stays disabled");
+    if (withdrawalSettings.enabled) {
+        try { await initializeWithdrawals(database); withdrawalReady=true; }
+        catch { console.error("Rauhnachtskalender: withdrawal unavailable; checkout stays disabled"); }
+    }
+    if (calendarSettings.invalid) console.error("Rauhnachtskalender: configuration incomplete; checkout stays disabled");
+    if (calendarSettings.enabled) {
+        try {
+            await initializeCalendarOrders(database);
+            calendarReady = Boolean(calendarService) && calendarLandingReady() && await verifyCalendarSellerAccount(calendarSettings,calendarStripe);
+            if (!calendarReady) console.error("Rauhnachtskalender: seller account could not be verified; checkout stays disabled");
+        } catch { console.error("Rauhnachtskalender unavailable; checkout stays disabled"); }
+    }
+
     if (raunaechteFreeWelcomeConfig() || (berlinWebhookSettings.enabled && berlinWebhookSettings.expectedLive)) {
         await initializeRaunaechteWelcome(database);
         const deliverWelcome = async message => {
@@ -2048,6 +2091,8 @@ const initializeServices = async () => {
             .then(({ startRaunaechteReminders }) => startRaunaechteReminders(database))
             .catch(() => console.error("Rauhnächte: reminder module unavailable"));
     }
+    if (withdrawalReady) withdrawalWorker(withdrawalService,{onError:()=>console.error("Rauhnachtskalender: withdrawal receipt queue requires review")});
+    if (calendarReady) calendarWorker(calendarService, {onError:()=>console.error("Rauhnachtskalender: transactional mail queue requires review")});
 };
 
 startupPromise = initializeServices().catch((error) => {
