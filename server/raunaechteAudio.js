@@ -51,6 +51,7 @@ const participantAccess = {
   RAUNAECHTE_SEPTEMBER_ACCESS_SHA256: process.env.RAUNAECHTE_SEPTEMBER_ACCESS_SHA256 ?? 'a164871a77522c667e6a361f6b3545da475ac38702d1b412299a52743f47a028',
   RAUNAECHTE_OCTOBER_ACCESS_SHA256: process.env.RAUNAECHTE_OCTOBER_ACCESS_SHA256 ?? 'c622f11893021d941dc93d4f6e67bbea82beb3e54192a867ab0199e61514b56a',
   RAUNAECHTE_DECEMBER_ACCESS_SHA256: process.env.RAUNAECHTE_DECEMBER_ACCESS_SHA256 ?? '20a1272897b45bc2654027601643256a75c420f8c86d6aba142278aa402f841b',
+  RAUNAECHTE_NOVEMBER_ACCESS_SHA256: process.env.RAUNAECHTE_NOVEMBER_ACCESS_SHA256 ?? '9f29bfb78296ffc00bdca298b65b84480d7ca405bea506c3e7899615d83c168b',
 };
 
 export function registerRaunaechtePreview(app, base, env = participantAccess) {
@@ -228,6 +229,28 @@ export function registerRaunaechtePreview(app, base, env = participantAccess) {
       name: 'Rauhnacht-12-Die-Essenz-im-Alltag-leben.mp3',
       bytes: 42476273,
       sha256: 'c31e7cc21d7ce6c0032aca8b7f126dde0d535d91b2f664cfed2dca071f021c2b',
+    });
+  }
+  const november = env.RAUNAECHTE_NOVEMBER_ACCESS_SHA256;
+  if (typeof november === 'string' && /^[0-9a-f]{64}$/.test(november)
+      && ![preview.digest, replay.digest, digest, february, march, april, may, june, july, august, september, october, december,
+        participantAccess.RAUNAECHTE_JANUARY_ACCESS_SHA256,
+        participantAccess.RAUNAECHTE_FEBRUARY_ACCESS_SHA256,
+        participantAccess.RAUNAECHTE_MARCH_ACCESS_SHA256,
+        participantAccess.RAUNAECHTE_APRIL_ACCESS_SHA256,
+        participantAccess.RAUNAECHTE_MAY_ACCESS_SHA256,
+        participantAccess.RAUNAECHTE_JUNE_ACCESS_SHA256,
+        participantAccess.RAUNAECHTE_JULY_ACCESS_SHA256,
+        participantAccess.RAUNAECHTE_AUGUST_ACCESS_SHA256,
+        participantAccess.RAUNAECHTE_SEPTEMBER_ACCESS_SHA256,
+        participantAccess.RAUNAECHTE_OCTOBER_ACCESS_SHA256,
+        participantAccess.RAUNAECHTE_DECEMBER_ACCESS_SHA256].includes(november)) {
+    registerProtectedAudio(app, base, '/api/rauhnaechte/november-2027/:key/:action', {
+      digest: november,
+      expires: replay.expires,
+      name: 'Rauhnacht-11-Einen-alten-Auftrag-verabschieden.mp3',
+      bytes: 42059015,
+      sha256: 'a65bffaa90b41f7660cd0ca423777e47856566746c4840a96e4861b62af15939',
     });
   }
 }
