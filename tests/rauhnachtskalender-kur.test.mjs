@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {calendarConfig,createCalendarService,CALENDAR_KUR_NOTICE,verifyCalendarSellerAccount} from '../server/rauhnachtskalender.js';
+import {calendarConfig,createCalendarService,CALENDAR_KUR_NOTICE,verifyCalendarSellerAccount,makeCalendarContractSnapshot,CALENDAR_DELIVERY} from '../server/rauhnachtskalender.js';
 const base = { RAUHNACHTSKALENDER_ENABLED:'true',RAUHNACHTSKALENDER_END_PRICE_CONFIRMED:'true',
  RAUHNACHTSKALENDER_STRIPE_MODE:'test',RAUHNACHTSKALENDER_TAX_MODE:'manual',
  RAUHNACHTSKALENDER_STRIPE_KEY:'rk_test_fake',RAUHNACHTSKALENDER_WEBHOOK_SECRET:'whsec_fake',
@@ -16,7 +16,7 @@ function fixture(config) {
 }
 test('Kleinunternehmer configuration and no automatic tax, no tax-rate additions, no paid invoice by default',async()=>{
  const config=calendarConfig(base);assert.equal(config.enabled,true);
- const {service,calls}=fixture(config);await service.checkout();
+ const {service,calls}=fixture(config);await service.checkout({contractVersion:makeCalendarContractSnapshot(config).version,digitalConsent:true});
  const params=calls[0];
  assert.deepEqual(params.automatic_tax,{enabled:false});
  assert.deepEqual(params.invoice_creation,{enabled:false});
@@ -27,7 +27,7 @@ test('Kleinunternehmer configuration and no automatic tax, no tax-rate additions
 });
 test('separately approved Stripe invoice has exact per-invoice exemption footer',async()=>{
  const config=calendarConfig({...base,RAUHNACHTSKALENDER_STRIPE_INVOICES_CONFIRMED:'true'});
- const {service,calls}=fixture(config);await service.checkout();
+ const {service,calls}=fixture(config);await service.checkout({contractVersion:makeCalendarContractSnapshot(config).version,digitalConsent:true});
  assert.deepEqual(calls[0].invoice_creation,{enabled:true,invoice_data:{footer:CALENDAR_KUR_NOTICE}});
  assert.deepEqual(calls[0].automatic_tax,{enabled:false});
 });
@@ -41,7 +41,7 @@ test('live never enables without eligibility, contract process, approved summary
 });
 
 test('live checkout fails closed on seller-account mismatch/disabled charges and never changes account settings',async()=>{
- const cfg={expectedLive:true,expectedAccountId:'acct_fixtureSeller'};
+ const cfg={expectedLive:true,expectedAccountId:'acct_fixtureSeller',deliveryText:CALENDAR_DELIVERY,origin:'https://staging.example.test',orderTerms:'Synthetic terms',checkoutSummary:'Synthetic summary'};
  const calls=[];
  const fake={accounts:{retrieve:async id=>{calls.push(id);return {id:'acct_otherFixture',charges_enabled:true};}}};
  assert.equal(await verifyCalendarSellerAccount(cfg,fake),false);assert.deepEqual(calls,[null]);
@@ -53,5 +53,5 @@ test('live checkout fails closed on seller-account mismatch/disabled charges and
  assert.equal(await verifyCalendarSellerAccount({expectedLive:false},{}),true);
  let purchaseAttempted=false;
  const service=createCalendarService({config:cfg,store:{},stripe:{...fake,prices:{retrieve:async()=>{purchaseAttempted=true;}}},sendIntake:async()=>{}});
- await assert.rejects(service.checkout(),/seller_account_mismatch/);assert.equal(purchaseAttempted,false);
+ await assert.rejects(service.checkout({contractVersion:makeCalendarContractSnapshot(cfg).version,digitalConsent:true}),/seller_account_mismatch/);assert.equal(purchaseAttempted,false);
 });

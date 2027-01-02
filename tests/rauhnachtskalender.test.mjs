@@ -1,4 +1,6 @@
 import test from 'node:test';
+import crypto from 'node:crypto';
+import vm from 'node:vm';
 import assert from 'node:assert/strict';
 import express from 'express';
 import { readFile } from 'node:fs/promises';
@@ -7,7 +9,7 @@ import nodemailer from 'nodemailer';
 import {
   CALENDAR_KIND,CALENDAR_PRICE_CENTS,calendarConfig,stripeForCalendar,validPrice,normalizeIntake,
   paidDetails,seal,unseal,createCalendarService,createCalendarStore,initializeCalendarOrders,
-  registerCalendarWebhook,registerCalendarApi,makeCalendarContractSnapshot,CALENDAR_DELIVERY,tokenFor
+  registerCalendarWebhook,registerCalendarApi,makeCalendarContractSnapshot,CALENDAR_DELIVERY,CALENDAR_DIGITAL_CONSENT,calendarContractText,tokenFor
 } from '../server/rauhnachtskalender.js';
 import { registerCalendarPages, calendarLandingReady } from '../server/rauhnachtskalenderPages.js';
 import { registerRauhnachtskalenderInfo } from '../server/rauhnachtskalenderInfo.js';
@@ -21,6 +23,7 @@ const env = {
   RAUHNACHTSKALENDER_DATA_KEY:Buffer.alloc(32,2).toString('base64')
 };
 const config=calendarConfig(env);
+const consent=()=>({contractVersion:makeCalendarContractSnapshot(config).version,digitalConsent:true});
 const price={id:config.priceId,active:true,type:'one_time',currency:'eur',unit_amount:2990,tax_behavior:'inclusive',livemode:false};
 const payer='buyer@example.test';
 const payload=(token,email=payer)=>({token,email,format:'digital',confirmation:true,calendarName:'Name auf Kalender',
@@ -89,9 +92,9 @@ test('encryption binds field and unique order, tokens and payer identities do no
 test('full service: server price, delayed payment, outbox once, one submission including payer match and encrypted content',async()=>{
   const f=fixture();
   f.priceChange({...price,unit_amount:2490});
-  await assert.rejects(f.service.checkout());assert.equal(f.rows.size,0);
+  await assert.rejects(f.service.checkout(consent()));assert.equal(f.rows.size,0);
   f.priceChange(price);
-  const {url}=await f.service.checkout({price:1,currency:'usd',email:'attacker@example.test'});
+  const {url}=await f.service.checkout({...consent(),price:1,currency:'usd',email:'attacker@example.test'});
   assert(url.startsWith('https://checkout.stripe.com/'));
   const created=f.creates[0]; assert.deepEqual(created.params.line_items,[{price:config.priceId,quantity:1}]);
   assert.deepEqual(created.params.automatic_tax,{enabled:false});assert.deepEqual(created.params.invoice_creation,{enabled:false});assert.match(created.params.custom_text.submit.message,/§ 19 UStG/);
@@ -130,7 +133,7 @@ test('full service: server price, delayed payment, outbox once, one submission i
 
 test('retrieved Stripe state, price, currency, quantity, charge/refund and exact checkout purchase all required',async()=>{
   const f=fixture();
-  await f.service.checkout();
+  await f.service.checkout(consent());
   const [id,row]=[...f.rows.entries()][0], s=f.sessions.get(row.stripe_session_id);
   assert(paidDetails(s,config,id));
   for(const bad of [{amount_total:1},{currency:'usd'},{automatic_tax:{enabled:true}},{total_details:{amount_tax:300}},{total_details:null},{line_items:null},{line_items:{has_more:true,data:[{quantity:1,price}]}},
@@ -144,7 +147,7 @@ test('retrieved Stripe state, price, currency, quantity, charge/refund and exact
 });
 test('refund revokes link and replay never revives order; unknown SMTP result is not blindly retried',async()=>{
   const f=fixture({sendFailure:true});
-  await f.service.checkout();
+  await f.service.checkout(consent());
   const [id,row]=[...f.rows.entries()][0], s=f.sessions.get(row.stripe_session_id);
   assert.equal(await f.service.event(f.event(s)),'paid');
   await f.service.deliverPending();await f.service.deliverPending();
@@ -178,7 +181,12 @@ test('actual Express routes: signed webhook raw-byte verification; paid link onl
   assert.equal((await post(checkout,{amount:5},{Origin:'https://evil.test'})).status,403);
   assert.equal((await post(checkout,{})).status,409);
   const contractVersion=makeCalendarContractSnapshot(config).version;
-  let res=await post(checkout,{amount:5,priceId:'price_fake',contractVersion});assert.equal(res.status,200);
+  for(const digitalConsent of [undefined,false,'true',1,null,{},[]]){
+    assert.equal((await post(checkout,{contractVersion,digitalConsent})).status,400);
+  }
+  assert.equal(f.creates.length,0);assert.equal(f.rows.size,0);
+  assert.equal((await post(checkout,{contractVersion:'stale',digitalConsent:true})).status,409);
+  let res=await post(checkout,{amount:5,priceId:'price_fake',contractVersion,digitalConsent:true});assert.equal(res.status,200);
   assert.equal((await res.json()).ok,true);
   assert.equal(f.creates[0].params.line_items[0].price,config.priceId);
   const landingPath='/rauhnachtskalender';
@@ -188,6 +196,9 @@ test('actual Express routes: signed webhook raw-byte verification; paid link onl
   const landing=await landingRes.text();
   for(const phrase of ['Was du gesät hast,','darf wachsen.','Hand in Hand','Cesaret','29,90 €','Für 29,90 € bestellen','/api/rauhnachtskalender/checkout','checkout.stripe.com','/datenschutz','/impressum']) assert(landing.includes(phrase),phrase);
   for(const phrase of ['PRIVATE VORSCHAU','Interne Vorschau','Buchung testen','Testbuchung','mailPreview','id="questionnaire"','id="intake"','id="simulate"','Test-Angaben','kalender-1.jpg']) assert(!landing.includes(phrase),phrase);
+  assert(landing.includes(CALENDAR_DIGITAL_CONSENT));assert.match(landing,/<input id="digitalConsent" type="checkbox" required autocomplete="off"[^>]*>/);
+  assert.doesNotMatch(landing,/<input id="digitalConsent"[^>]*\bchecked\b/);assert.match(landing,/<button id="checkout"[^>]* disabled>/);
+  assert(!landing.includes('{{DIGITAL_CONSENT}}'));
   assert(!landing.includes('{{NONCE}}'));assert(!landing.includes('{{DELIVERY}}'));assert(!landing.includes('{{ORDER_TERMS}}'));
   assert.equal((await fetch(base+landingPath+'/assets/landing.html')).status,404);
   assert.equal((await fetch(base+landingPath+'/assets/../../server.js')).status,404);
@@ -268,9 +279,11 @@ test('explicit release and legally approved delivery/conditions are mandatory on
 test('contract snapshot is immutable, version matches payment, questionnaire blocked until SMTP accepted',async()=>{
  const f=fixture();
  const initial=makeCalendarContractSnapshot(config);
- await f.service.checkout();
+ await f.service.checkout(consent());
  const [id,row]=[...f.rows.entries()][0], session=f.sessions.get(row.stripe_session_id);
- assert.equal(row.contract_version,initial.version);assert.deepEqual(unseal(config,id,'contract',row.contract_snapshot_cipher),initial);
+ assert.equal(row.contract_version,initial.version);const {digitalConsent,...displayed}=unseal(config,id,'contract',row.contract_snapshot_cipher);
+ assert.deepEqual(displayed,initial);assert.equal(digitalConsent.accepted,true);assert.equal(digitalConsent.contractVersion,initial.version);
+ assert(Number.isFinite(Date.parse(digitalConsent.acceptedAt)));assert(!row.contract_snapshot_cipher.includes(digitalConsent.acceptedAt));
  assert(!row.contract_snapshot_cipher.includes(initial.terms));
  assert.equal(session.metadata.contract_version,initial.version);
  config.orderTerms='Synthetic updated terms after payment. Must not replace the already agreed terms snapshot.';
@@ -282,11 +295,12 @@ test('contract snapshot is immutable, version matches payment, questionnaire blo
    assert.equal(f.mails.length,1);assert(row.contract_sent_at);
    assert(f.mails[0].contractText.includes(initial.terms));assert(!f.mails[0].contractText.includes(config.orderTerms));
    assert(f.mails[0].contractText.includes(id));assert(f.mails[0].contractText.includes(initial.version));
+   assert(f.mails[0].contractText.includes(CALENDAR_DIGITAL_CONSENT));assert(f.mails[0].contractText.includes(digitalConsent.acceptedAt));
    assert(!f.mails[0].contractText.includes(token));assert.equal(await f.service.submit(payload(token)),true);
  }finally{config.orderTerms='';}
 });
 test('tampered/missing contract snapshot never sends a link or accepts questionnaire',async()=>{
- const f=fixture();await f.service.checkout();
+ const f=fixture();await f.service.checkout(consent());
  const [id,row]=[...f.rows.entries()][0], session=f.sessions.get(row.stripe_session_id);
  row.contract_snapshot_cipher='corrupt';
  assert.equal(await f.service.event(f.event(session)),'review');
@@ -295,12 +309,13 @@ test('tampered/missing contract snapshot never sends a link or accepts questionn
 test('durable contract attachment is actual MIME text, exact approved mail body unchanged, no SMTP network',async()=>{
  process.env.SMTP_USER='fixture@example.test';process.env.SMTP_PASSWORD='fixture-not-real';process.env.SMTP_FROM='fixture@example.test';
  const {buildCalendarIntakeMail}=await import('../server/mailer.js');
- const f=fixture();await f.service.checkout();
+ const f=fixture();await f.service.checkout(consent());
  const [id,row]=[...f.rows.entries()][0];await f.service.event(f.event(f.sessions.get(row.stripe_session_id)));await f.service.deliverPending();
  const details=f.mails[0];const mail=buildCalendarIntakeMail(details);
  assert.equal(mail.attachments.length,1);
  assert.equal(mail.attachments[0].contentType,'text/plain; charset=utf-8');
  assert.equal(mail.attachments[0].content.toString('utf8'),details.contractText);
+ assert(mail.attachments[0].content.toString('utf8').includes(CALENDAR_DIGITAL_CONSENT));
  assert(!mail.text.includes('Wir benötigen keine persönlichen Daten anderer Menschen oder Gesundheitsinformationen.'));
  assert(mail.text.includes('Halte dafür deine dreizehn Rauhnachtszettel'));
  assert(mail.text.includes(details.url));assert(!details.contractText.includes(details.url));
@@ -326,4 +341,53 @@ test('default OFF serves byte-identical reviewed V8 info, no checkout endpoint o
  assert.equal((await fetch(base+'/api/rauhnachtskalender/checkout',{method:'POST'})).status,404);
  assert.equal((await fetch(base+'/rauhnachtskalender/fragebogen')).status,404);
  assert.equal((await fetch(base+'/rauhnachtskalender/danke')).status,404);
+});
+
+test('digital consent service gate rejects non-booleans and stale version before any payment lookup; server records consent evidence',async()=>{
+ const f=fixture();
+ for(const digitalConsent of [undefined,false,'true',1,null,{},[]]){
+   await assert.rejects(f.service.checkout({...consent(),digitalConsent}),/digital_consent_required/);
+ }
+ await assert.rejects(f.service.checkout({contractVersion:'stale',digitalConsent:true}),/contract_changed/);
+ assert.equal(f.lookups.length,0);assert.equal(f.rows.size,0);assert.equal(f.creates.length,0);
+ await f.service.checkout({...consent(),acceptedAt:'1900-01-01T00:00:00.000Z',digitalConsentText:'fake'});
+ const [id,row]=[...f.rows.entries()][0];
+ const stored=unseal(config,id,'contract',row.contract_snapshot_cipher);
+ assert.equal(stored.digitalConsentText,CALENDAR_DIGITAL_CONSENT);
+ assert.equal(stored.digitalConsent.accepted,true);assert.equal(stored.digitalConsent.contractVersion,row.contract_version);
+ assert.notEqual(stored.digitalConsent.acceptedAt,'1900-01-01T00:00:00.000Z');
+ const paidAt=new Date().toISOString();
+ for(const bad of [{...stored,digitalConsent:undefined},{...stored,digitalConsent:{...stored.digitalConsent,accepted:false}},
+   {...stored,digitalConsent:{...stored.digitalConsent,contractVersion:'stale'}},
+   {...stored,digitalConsent:{...stored.digitalConsent,acceptedAt:'9999-01-01T00:00:00.000Z'}},
+   {...stored,digitalConsentText:'altered'}]){
+   assert.throws(()=>calendarContractText(bad,id,paidAt));
+ }
+ const {version,digitalConsentText,digitalConsent,...priorBody}=stored;
+ const prior={...priorBody,version:crypto.createHash('sha256').update(JSON.stringify(priorBody)).digest('hex')};
+ assert(!calendarContractText(prior,id,paidAt).includes(CALENDAR_DIGITAL_CONSENT));
+ assert(!calendarContractText(prior,id,paidAt).includes('Deine ausdrückliche Zustimmung'));
+ assert.throws(()=>calendarContractText({...prior,digitalConsent},id,paidAt));
+});
+
+test('actual checkout landing script: unchecked, disabled, toggled, strict true POST, failed request, bfcache reset',async()=>{
+ const html=await readFile(new URL('../server/rauhnachtskalender-assets/landing.html',import.meta.url),'utf8');
+ const script=html.match(/<script nonce="\{\{NONCE\}\}">([\s\S]*?)<\/script>/)[1];
+ const nodes=new Map(), calls=[], windowEvents={};
+ const mk=(id)=>({id,disabled:false,checked:true,dataset:{contractVersion:'version-test'},events:{},addEventListener(k,f){this.events[k]=f;}});
+ const document={getElementById(id){if(!nodes.has(id))nodes.set(id,mk(id));return nodes.get(id);},querySelectorAll(){return []}};
+ let failed=true,assigned='';
+ vm.runInNewContext(script,{document,window:{addEventListener:(k,f)=>{windowEvents[k]=f;}},URL,
+   fetch:async(path,opts)=>{calls.push({path,body:JSON.parse(opts.body)});return {ok:!failed,status:failed?503:200,json:async()=>({ok:!failed,url:'https://checkout.stripe.com/c/pay/test'})};},
+   location:{assign:url=>{assigned=url;}}});
+ const checkbox=nodes.get('digitalConsent'),button=nodes.get('checkout');
+ assert.equal(checkbox.checked,false);assert.equal(button.disabled,true);
+ await button.events.click();assert.equal(calls.length,0);
+ checkbox.checked=true;checkbox.events.change();assert.equal(button.disabled,false);
+ checkbox.checked=false;checkbox.events.change();assert.equal(button.disabled,true);
+ checkbox.checked=true;checkbox.events.change();await button.events.click();
+ assert.deepEqual(calls[0],{path:'/api/rauhnachtskalender/checkout',body:{contractVersion:'version-test',digitalConsent:true}});
+ assert.equal(button.disabled,false);assert.equal(checkbox.disabled,false);assert.equal(assigned,'');
+ failed=false;await button.events.click();assert.equal(assigned,'https://checkout.stripe.com/c/pay/test');assert.equal(button.disabled,true);
+ windowEvents.pageshow({persisted:true});assert.equal(checkbox.checked,false);assert.equal(button.disabled,true);
 });

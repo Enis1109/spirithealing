@@ -6,6 +6,7 @@ export const CALENDAR_PRICE_CENTS = 2990;
 export const CALENDAR_KIND = 'rauhnachtskalender_2027';
 export const CALENDAR_VERSION = 'rauhnachtskalender-2027-v1';
 export const CALENDAR_KUR_NOTICE = 'Steuerbefreiung für Kleinunternehmer gemäß § 19 UStG.';
+export const CALENDAR_DIGITAL_CONSENT='Ich stimme der Erstellung und Bereitstellung vor Ablauf der Widerrufsfrist zu und bestätige, dass mein Widerrufsrecht mit Bereitstellung des PDFs erlischt.';
 const CHECKOUT_PRICE_TEXT='29,90 € Gesamtpreis, einmalig. Personalisierter PDF-Kalender; kein Versand in Papierform.';
 export const CALENDAR_DELIVERY='Innerhalb von 5 Werktagen nach Eingang des ausgefüllten Fragebogens als PDF per E-Mail.';
 const idPattern = /^[a-f0-9]{32}$/;
@@ -124,15 +125,23 @@ export function makeCalendarContractSnapshot(config) {
   const checkoutSummary=config.checkoutSummary || (config.expectedLive?'':'Synthetischer Checkout-Test.');
   if (!orderTerms || !checkoutSummary || config.deliveryText!==CALENDAR_DELIVERY) throw new Error('calendar_contract_not_configured');
   const body={product:'Spirit Healing Rauhnachtskalender 2027',price:CHECKOUT_PRICE_TEXT,
-    taxNotice:CALENDAR_KUR_NOTICE,delivery:CALENDAR_DELIVERY,summary:checkoutSummary,terms:orderTerms,withdrawalUrl:new URL('/rauhnachtskalender/widerruf',config.origin).href};
+    taxNotice:CALENDAR_KUR_NOTICE,delivery:CALENDAR_DELIVERY,summary:checkoutSummary,terms:orderTerms,digitalConsentText:CALENDAR_DIGITAL_CONSENT,withdrawalUrl:new URL('/rauhnachtskalender/widerruf',config.origin).href};
   return {...body,version:digest(JSON.stringify(body))};
 }
 export function calendarContractText(snapshot,id,paymentVerifiedAt) {
   if (!idPattern.test(id) || !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/.test(paymentVerifiedAt||'')) throw new Error('calendar_contract_invalid');
-  const {version,...body}=snapshot||{};
+  const {version,digitalConsent,...body}=snapshot||{};
   if (version!==digest(JSON.stringify(body)) || typeof body.terms!=='string' || !body.terms ||
       body.product!=='Spirit Healing Rauhnachtskalender 2027' || body.price!==CHECKOUT_PRICE_TEXT ||
       body.taxNotice!==CALENDAR_KUR_NOTICE || body.delivery!==CALENDAR_DELIVERY || typeof body.summary!=='string' || typeof body.withdrawalUrl!=='string') throw new Error('calendar_contract_invalid');
+  // Existing pre-change orders must not acquire fabricated consent.
+  // New versions hash the exact displayed wording and require explicit proof.
+  const requiresConsent=Object.hasOwn(body,'digitalConsentText');
+  if (requiresConsent ? (typeof body.digitalConsentText!=='string' || !body.digitalConsentText ||
+      digitalConsent?.accepted!==true || digitalConsent?.contractVersion!==version ||
+      !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/.test(digitalConsent?.acceptedAt||'') ||
+      !Number.isFinite(Date.parse(digitalConsent.acceptedAt)) || digitalConsent.acceptedAt>paymentVerifiedAt)
+      : digitalConsent!==undefined) throw new Error('calendar_digital_consent_invalid');
   return [
     'Vertragsbestätigung – '+body.product,
     'Bestellreferenz: '+id,
@@ -142,6 +151,8 @@ export function calendarContractText(snapshot,id,paymentVerifiedAt) {
     'Lieferung: '+body.delivery,
     'Zahlung: bereits über Stripe bestätigt.',
     'Information unmittelbar vor Zahlung: '+body.summary,
+    ...(requiresConsent?['','Deine ausdrückliche Zustimmung und Kenntnisbestätigung:',
+      body.digitalConsentText,'Bestätigt: '+digitalConsent.acceptedAt,'Vertragsversion: '+digitalConsent.contractVersion]:[]),
     '',
     'Vertragsbedingungen und Pflichtinformationen:',
     body.terms,
@@ -262,12 +273,16 @@ export function createCalendarService({store, stripe, config, sendIntake}) {
       (!row.payer_identity || row.payer_identity===emailIdentity(config,detail.email)) ? detail : null;
   };
   return {
-    async checkout() {
+    async checkout(input) {
+      const snapshot=makeCalendarContractSnapshot(config);
+      if(input?.contractVersion!==snapshot.version) throw new Error('calendar_contract_changed');
+      if(input?.digitalConsent!==true) throw new Error('calendar_digital_consent_required');
+      // Wording and timestamp are exclusively determined by the server.
+      const confirmed={...snapshot,digitalConsent:{accepted:true,contractVersion:snapshot.version,acceptedAt:new Date().toISOString()}};
       if(!await verifyCalendarSellerAccount(config,stripe))throw new Error('calendar_seller_account_mismatch');
       if(!validPrice(await stripe.prices.retrieve(config.priceId),config)) throw new Error('calendar_price_invalid');
       const id = random(16);
-      const snapshot=makeCalendarContractSnapshot(config);
-      await store.create(id,config.priceId,seal(config,id,'contract',snapshot),snapshot.version);
+      await store.create(id,config.priceId,seal(config,id,'contract',confirmed),snapshot.version);
       const session=await stripe.checkout.sessions.create({
         mode:'payment',line_items:[{price:config.priceId,quantity:1}],
         client_reference_id:id,metadata:{kind:CALENDAR_KIND,order_id:id,contract_version:snapshot.version},
@@ -408,7 +423,8 @@ export function registerCalendarApi(app,{config,service,ready,limiter,getAdminMe
   app.post('/api/rauhnachtskalender/checkout',available,limiter,origin,async(req,res)=>{
     try{
       if(req.body?.contractVersion!==makeCalendarContractSnapshot(config).version) return res.status(409).json({ok:false,error:'contract_changed'});
-      return res.json({ok:true,...await service.checkout()});
+      if(req.body?.digitalConsent!==true) return res.status(400).json({ok:false,error:'digital_consent_required'});
+      return res.json({ok:true,...await service.checkout({contractVersion:req.body.contractVersion,digitalConsent:req.body.digitalConsent})});
     }catch{return res.status(503).json({ok:false,error:'checkout_unavailable'});}
   });
   app.post('/api/rauhnachtskalender/fragebogen',available,limiter,origin,async(req,res)=>{
