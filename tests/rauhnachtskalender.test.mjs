@@ -196,6 +196,12 @@ test('actual Express routes: signed webhook raw-byte verification; paid link onl
   const landing=await landingRes.text();
   for(const phrase of ['Was du gesät hast,','darf wachsen.','Hand in Hand','Cesaret','29,90 €','Jetzt buchen','/rauhnachtskalender/bestellen','/datenschutz','/impressum']) assert(landing.includes(phrase),phrase);
   for(const phrase of ['PRIVATE VORSCHAU','Interne Vorschau','Buchung testen','Testbuchung','mailPreview','id="questionnaire"','id="intake"','id="simulate"','Test-Angaben','kalender-1.jpg']) assert(!landing.includes(phrase),phrase);
+  const directBookingCtas=[...landing.matchAll(/<a class="button" href="\/rauhnachtskalender\/bestellen">Jetzt buchen<\/a>/g)];
+  assert.equal(directBookingCtas.length,3);assert(!landing.includes('href="#bestellen">Zum Kalenderangebot'));
+  assert(directBookingCtas[0].index<landing.indexOf('<section class="hero">'));
+  assert(directBookingCtas[1].index>landing.indexOf('<section class="hero">')&&directBookingCtas[1].index<landing.indexOf('id="bestellen"'));
+  assert(directBookingCtas[2].index>landing.indexOf('id="bestellen"'));
+  assert(landing.includes('href="#einblick">Beispielseiten ansehen'));
   assert(!landing.includes(CALENDAR_DIGITAL_CONSENT));assert(!landing.includes('id="digitalConsent"'));assert(!landing.includes('id="checkout"'));assert(!landing.includes('/api/rauhnachtskalender/checkout'));assert(!landing.includes('/rauhnachtskalender/vertragsbedingungen'));
   const booking=await fetch(base+landingPath+'/bestellen');assert.equal(booking.status,200);
   assert.equal(booking.headers.get('cache-control'),'no-store');
