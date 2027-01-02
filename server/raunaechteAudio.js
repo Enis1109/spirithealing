@@ -49,6 +49,7 @@ const participantAccess = {
   RAUNAECHTE_JULY_ACCESS_SHA256: process.env.RAUNAECHTE_JULY_ACCESS_SHA256 ?? '2bfa8b08fb214b65afaa76d0015c99255997414c50aff1c0a78950c63c732835',
   RAUNAECHTE_AUGUST_ACCESS_SHA256: process.env.RAUNAECHTE_AUGUST_ACCESS_SHA256 ?? 'f765a2d98e2b098820cbdc27517793bd338e21a12642142528dbc4c381fd164a',
   RAUNAECHTE_SEPTEMBER_ACCESS_SHA256: process.env.RAUNAECHTE_SEPTEMBER_ACCESS_SHA256 ?? 'a164871a77522c667e6a361f6b3545da475ac38702d1b412299a52743f47a028',
+  RAUNAECHTE_OCTOBER_ACCESS_SHA256: process.env.RAUNAECHTE_OCTOBER_ACCESS_SHA256 ?? 'c622f11893021d941dc93d4f6e67bbea82beb3e54192a867ab0199e61514b56a',
 };
 
 export function registerRaunaechtePreview(app, base, env = participantAccess) {
@@ -185,6 +186,26 @@ export function registerRaunaechtePreview(app, base, env = participantAccess) {
       name: 'Rauhnacht-9-Erkennen-was-mich-beim-Dranbleiben-traegt.mp3',
       bytes: 38864424,
       sha256: '4966bc1d31aef89fda67166904f4b130590f8363cb27ac13229195fe58d614e6',
+    });
+  }
+  const october = env.RAUNAECHTE_OCTOBER_ACCESS_SHA256;
+  if (typeof october === 'string' && /^[0-9a-f]{64}$/.test(october)
+      && ![preview.digest, replay.digest, digest, february, march, april, may, june, july, august, september,
+        participantAccess.RAUNAECHTE_JANUARY_ACCESS_SHA256,
+        participantAccess.RAUNAECHTE_FEBRUARY_ACCESS_SHA256,
+        participantAccess.RAUNAECHTE_MARCH_ACCESS_SHA256,
+        participantAccess.RAUNAECHTE_APRIL_ACCESS_SHA256,
+        participantAccess.RAUNAECHTE_MAY_ACCESS_SHA256,
+        participantAccess.RAUNAECHTE_JUNE_ACCESS_SHA256,
+        participantAccess.RAUNAECHTE_JULY_ACCESS_SHA256,
+        participantAccess.RAUNAECHTE_AUGUST_ACCESS_SHA256,
+        participantAccess.RAUNAECHTE_SEPTEMBER_ACCESS_SHA256].includes(october)) {
+    registerProtectedAudio(app, base, '/api/rauhnaechte/oktober-2027/:key/:action', {
+      digest: october,
+      expires: replay.expires,
+      name: 'Rauhnacht-10-Meine-Wahrheit-in-Verbindung-aussprechen.mp3',
+      bytes: 41804525,
+      sha256: '4105a9f17142253504acc62282ac075b5dd10df339157ff59a9f5522e479aed5',
     });
   }
 }
