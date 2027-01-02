@@ -66,7 +66,7 @@ test("keeps the reviewed Berlin Live language versions separate", () => {
   const structuredData = JSON.stringify(structuredDataForPath("/berlin-live", "tr"))
   assert.match(structuredData, /Dizim çalışması/u)
   assert.match(structuredData, /Kendi dizimi/u)
-  assert.match(structuredData, /berlin-live\/2026-12-12\?lang=tr#event/u)
+  assert.match(structuredData, /berlin-live\/2027-01-30\?lang=tr#event/u)
 })
 
 test("adds truthful structured data for the main offers", () => {
@@ -76,10 +76,11 @@ test("adds truthful structured data for the main offers", () => {
 
   const berlin = JSON.stringify(structuredDataForPath("/berlin-live", "de"))
   assert.match(berlin, /"Event"/u)
-  for (const date of ["2026-12-12", "2026-12-13", "2027-01-30", "2027-01-31"]) assert.match(berlin, new RegExp(date, "u"))
+  for (const date of ["2027-01-30", "2027-01-31"]) assert.match(berlin, new RegExp(date, "u"))
+  assert.doesNotMatch(berlin, /2026-12-12|2026-12-13/u)
   assert.match(berlin, /Berlin-Kreuzberg/u)
   assert.doesNotMatch(berlin, /Manoah|Urbanstraße|10967/u)
-  assert.equal((berlin.match(/"maximumAttendeeCapacity":20/gu) || []).length, 4)
+  assert.equal((berlin.match(/"maximumAttendeeCapacity":20/gu) || []).length, 2)
   for (const price of ["22", "44", "160"]) assert.match(berlin, new RegExp(`"price":"${price}"`, "u"))
 
   const rauhnaechte = JSON.stringify(structuredDataForPath("/rauhnaechte", "de"))
