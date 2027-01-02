@@ -40,6 +40,35 @@ const closingTransporter = nodemailer.createTransport({
     connectionTimeout: 10000, greetingTimeout: 10000, socketTimeout: 15000,
 });
 
+// Transactional only. The personal bearer link is never included in admin notifications or logs.
+export const buildCalendarIntakeMail = ({email,url,messageId,contractText}) => {
+    if(typeof contractText!=='string' || contractText.length<150 || contractText.length>16000) throw new Error('calendar_contract_attachment_required');
+    return {
+        from:process.env.SMTP_FROM,to:email,replyTo:notificationRecipient,messageId,
+        subject:"Spirit Healing Rauhnachtskalender 2027 – dein Fragebogen",
+        text:`Hallo du lieber Mensch,\n\ndeine Buchung des Spirit Healing Rauhnachtskalenders 2027 ist bestätigt. Vielen Dank!\n\nWas du gesät hast, darf wachsen. Mit den Wünschen, Bildern und Gefühlen aus deinen Rauhnächten gestalten wir deinen persönlichen Kalender, der dich durch das Jahr begleiten darf.\n\nHalte dafür deine dreizehn Rauhnachtszettel und deine Notizen zu den Meditationen bereit. Im Fragebogen wählst du, ob du deinen Kalender selbst ausdrucken oder digital ausfüllen möchtest. Für jeden Monat kannst du uns deinen Begriff oder Wunsch, das Bild oder die Szene aus deiner Meditation und das dazugehörige Gefühl beschreiben. Deine gewünschte Aufschrift, besondere Gestaltungswünsche und den dreizehnten Wunsch kannst du freiwillig ergänzen. Was sich nicht gezeigt hat oder was du nicht teilen möchtest, darf offenbleiben.\n\nHier geht es zu deinem persönlichen Fragebogen:\n\n${url}\n\nNutze bitte die E-Mail-Adresse deiner Buchung. Dein persönlicher Link gilt 30 Tage. Der Fragebogen lässt sich darüber einmalig erfolgreich absenden. Teile ihn nicht mit anderen. Falls du Hilfe benötigst, antworte uns einfach auf diese E-Mail.\n\nVon Herzen\nSelcan & Sabine ❤️❤️`,
+        attachments:[{filename:"Spirit Healing Rauhnachtskalender 2027 - Vertragsbestätigung.txt",
+            content:Buffer.from(contractText,'utf8'),contentType:"text/plain; charset=utf-8",
+            contentDisposition:"attachment"}],
+        disableFileAccess:true,disableUrlAccess:true,
+    };
+};
+export const sendCalendarIntake = async (details) => {
+    const result = await closingTransporter.sendMail(buildCalendarIntakeMail(details));
+    if (!result.accepted?.some(address=>String(address).toLowerCase()===details.email.toLowerCase()) || result.rejected?.length) throw new Error("calendar_intake_not_accepted");
+};
+
+export const buildCalendarWithdrawalReceipt = ({email,receiptText,messageId}) => {
+    if(typeof receiptText!=='string'||receiptText.length<100||receiptText.length>4000) throw new Error('withdrawal_receipt_required');
+    return {from:process.env.SMTP_FROM,to:email,replyTo:notificationRecipient,messageId,
+        subject:"Spirit Healing – Eingangsbestätigung deines Widerrufs",
+        text:receiptText,disableFileAccess:true,disableUrlAccess:true};
+};
+export const sendCalendarWithdrawalReceipt = async details => {
+    const result=await closingTransporter.sendMail(buildCalendarWithdrawalReceipt(details));
+    if(!result.accepted?.some(address=>String(address).toLowerCase()===details.email.toLowerCase())||result.rejected?.length)throw new Error('withdrawal_receipt_not_accepted');
+};
+
 export const sendClosingNotification = async ({ reference }) => {
     const adminUrl = new URL('/admin', process.env.PUBLIC_BASE_URL || 'https://spirit-healing.tr').href;
     const result = await closingTransporter.sendMail({ from: process.env.SMTP_FROM, to: notificationRecipient,
