@@ -1,5 +1,5 @@
 // Hosts-only replacement and new thumbnail confirmed in the video task on 6 October.
-import { constellationDays, constellationTime, constellationPlace, constellationDayPath } from "./constellationDays.js";
+import { upcomingConstellationDays, constellationTime, constellationPlace, constellationDayPath } from "./constellationDays.js";
 import { familyLecture } from "../../shared/familyLecture.js";
 export const replayFunnel = Object.freeze({
     path: "/live-vortrag/aufzeichnung", title: "Wer schreibt dein inneres Drehbuch?",
@@ -13,7 +13,7 @@ export const programLiveEvents = [];
 export const publicEvents = [
     { id: "july-recording", date: "2026-07-26", title: "Wer entscheidet eigentlich dein Leben?", detail: "Vortrag mit Workbook im kostenlosen Mitgliederbereich", href: "/mitglieder?tab=library&media=vortrag-wer-entscheidet-dein-leben", replay: true },
     { id: "october-recording", date: "2026-10-06", time: "19:30", title: replayFunnel.title, detail: "Vortrag 1 und Workbook im kostenlosen Mitgliederbereich", href: "/mitglieder?tab=library&media=vortrag-inneres-drehbuch-2026-10-06", replay: true },
-    ...constellationDays.map((day) => ({
+    ...upcomingConstellationDays.map((day) => ({
         id: `constellation-${day.id}`, date: day.date, ...(constellationTime ? { time: constellationTime } : {}),
         constellationDayId: day.id,
         title: `Aufstellungsarbeit mit Sabine & Selcan · hauptsächlich ${day.language === "tr" ? "Türkisch" : "Deutsch"}`,
