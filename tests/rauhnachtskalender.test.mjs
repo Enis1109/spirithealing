@@ -194,11 +194,37 @@ test('actual Express routes: signed webhook raw-byte verification; paid link onl
   assert.equal(landingRes.status,200);
   assert.match(landingRes.headers.get('content-security-policy'),/img-src 'self'; font-src 'self'/);
   const landing=await landingRes.text();
-  for(const phrase of ['Was du gesät hast,','darf wachsen.','Hand in Hand','Cesaret','29,90 €','Für 29,90 € bestellen','/api/rauhnachtskalender/checkout','checkout.stripe.com','/datenschutz','/impressum']) assert(landing.includes(phrase),phrase);
+  for(const phrase of ['Was du gesät hast,','darf wachsen.','Hand in Hand','Cesaret','29,90 €','Jetzt buchen','/rauhnachtskalender/bestellen','/datenschutz','/impressum']) assert(landing.includes(phrase),phrase);
   for(const phrase of ['PRIVATE VORSCHAU','Interne Vorschau','Buchung testen','Testbuchung','mailPreview','id="questionnaire"','id="intake"','id="simulate"','Test-Angaben','kalender-1.jpg']) assert(!landing.includes(phrase),phrase);
-  assert(landing.includes(CALENDAR_DIGITAL_CONSENT));assert.match(landing,/<input id="digitalConsent" type="checkbox" required autocomplete="off"[^>]*>/);
-  assert.doesNotMatch(landing,/<input id="digitalConsent"[^>]*\bchecked\b/);assert.match(landing,/<button id="checkout"[^>]* disabled>/);
+  const directBookingCtas=[...landing.matchAll(/<a class="button" href="\/rauhnachtskalender\/bestellen">Jetzt buchen<\/a>/g)];
+  assert.equal(directBookingCtas.length,3);assert(!landing.includes('href="#bestellen">Zum Kalenderangebot'));
+  assert(directBookingCtas[0].index<landing.indexOf('<section class="hero">'));
+  assert(directBookingCtas[1].index>landing.indexOf('<section class="hero">')&&directBookingCtas[1].index<landing.indexOf('id="bestellen"'));
+  assert(directBookingCtas[2].index>landing.indexOf('id="bestellen"'));
+  assert(landing.includes('href="#einblick">Beispielseiten ansehen'));
+  assert(!landing.includes(CALENDAR_DIGITAL_CONSENT));assert(!landing.includes('id="digitalConsent"'));assert(!landing.includes('id="checkout"'));assert(!landing.includes('/api/rauhnachtskalender/checkout'));assert(!landing.includes('/rauhnachtskalender/vertragsbedingungen'));
+  const booking=await fetch(base+landingPath+'/bestellen');assert.equal(booking.status,200);
+  assert.equal(booking.headers.get('cache-control'),'no-store');
+  const payment=await booking.text();
+  for(const phrase of [CALENDAR_DIGITAL_CONSENT,CALENDAR_DELIVERY,'29,90 €','Zu Stripe','Bestellinformationen &amp; Widerruf','/api/rauhnachtskalender/checkout','/rauhnachtskalender#bestellen'])assert(payment.includes(phrase),phrase);
+  assert.match(payment,/<input id="digitalConsent" type="checkbox" required autocomplete="off"[^>]*>/);
+  assert.doesNotMatch(payment,/<input id="digitalConsent"[^>]*\bchecked\b/);assert.match(payment,/<button id="checkout"[^>]* disabled>/);
+  assert(!payment.includes('accent-color:'));assert(!payment.includes('class="notice"'));assert(!payment.includes('<form'));
   assert(!landing.includes('{{DIGITAL_CONSENT}}'));
+  assert(!landing.includes('§ 19 UStG'));assert(!landing.includes('class="notice"'));assert(!landing.includes('.orderPanel .notice'));assert(!landing.includes('accent-color:'));
+  assert(!landing.includes('Vertragsbedingungen und Pflichtinformationen'));assert(!landing.includes('Informationen zur Datenverarbeitung findest du in unserer'));
+  assert.equal(landing.split('Nach bestätigter Zahlung erhältst du per E-Mail deinen persönlichen Fragebogen.').length,2);
+  assert(landing.includes(CALENDAR_DELIVERY));assert(landing.includes('Dein persönlicher Kalender entsteht aus deinen eigenen Rauhnachtserfahrungen.'));
+  assert(landing.includes('/rauhnachtskalender/widerruf'));assert(payment.includes('/rauhnachtskalender/vertragsbedingungen?v='+contractVersion));
+  const terms=await fetch(base+landingPath+'/vertragsbedingungen?v='+contractVersion);
+  assert.equal(terms.status,200);assert.equal(terms.headers.get('cache-control'),'no-store');assert.match(terms.headers.get('content-security-policy'),/default-src 'none'/);
+  const termsHtml=await terms.text(),snapshot=makeCalendarContractSnapshot(config);
+  for(const text of [snapshot.product,snapshot.price,snapshot.taxNotice,snapshot.delivery,snapshot.summary,snapshot.terms,snapshot.version,CALENDAR_DIGITAL_CONSENT])assert(termsHtml.includes(text),text);
+  assert(termsHtml.includes('/rauhnachtskalender/widerruf'));assert(!termsHtml.includes('id="checkout"'));
+  assert.equal((await fetch(base+landingPath+'/vertragsbedingungen')).status,200);
+  assert.equal((await fetch(base+landingPath+'/vertragsbedingungen?v=old')).status,409);
+  assert.equal((await fetch(base+landingPath+'/vertragsbedingungen?v=%3Cscript%3E')).status,409);
+  assert.equal(f.creates.length,1);
   assert(!landing.includes('{{NONCE}}'));assert(!landing.includes('{{DELIVERY}}'));assert(!landing.includes('{{ORDER_TERMS}}'));
   assert.equal((await fetch(base+landingPath+'/assets/landing.html')).status,404);
   assert.equal((await fetch(base+landingPath+'/assets/../../server.js')).status,404);
@@ -341,6 +367,8 @@ test('default OFF serves byte-identical reviewed V8 info, no checkout endpoint o
  assert.equal((await fetch(base+'/api/rauhnachtskalender/checkout',{method:'POST'})).status,404);
  assert.equal((await fetch(base+'/rauhnachtskalender/fragebogen')).status,404);
  assert.equal((await fetch(base+'/rauhnachtskalender/danke')).status,404);
+ assert.equal((await fetch(base+'/rauhnachtskalender/vertragsbedingungen')).status,404);
+ assert.equal((await fetch(base+'/rauhnachtskalender/bestellen')).status,404);
 });
 
 test('digital consent service gate rejects non-booleans and stale version before any payment lookup; server records consent evidence',async()=>{
@@ -370,9 +398,15 @@ test('digital consent service gate rejects non-booleans and stale version before
  assert.throws(()=>calendarContractText({...prior,digitalConsent},id,paidAt));
 });
 
-test('actual checkout landing script: unchecked, disabled, toggled, strict true POST, failed request, bfcache reset',async()=>{
- const html=await readFile(new URL('../server/rauhnachtskalender-assets/landing.html',import.meta.url),'utf8');
- const script=html.match(/<script nonce="\{\{NONCE\}\}">([\s\S]*?)<\/script>/)[1];
+test('actual booking page script: unchecked, disabled, toggled, strict true POST, failed request, bfcache reset',async t=>{
+ const app=express();
+ registerCalendarPages(app,{config,ready:async()=>true,getAdminMember:async()=>null});
+ const listener=await new Promise(resolve=>{const server=app.listen(0,'127.0.0.1',()=>resolve(server));});
+ t.after(()=>new Promise(resolve=>listener.close(resolve)));
+ const res=await fetch('http://127.0.0.1:'+listener.address().port+'/rauhnachtskalender/bestellen');
+ assert.equal(res.status,200);
+ const html=await res.text();
+ const script=html.match(/<script nonce="[^"]+">([\s\S]*?)<\/script>/)[1];
  const nodes=new Map(), calls=[], windowEvents={};
  const mk=(id)=>({id,disabled:false,checked:true,dataset:{contractVersion:'version-test'},events:{},addEventListener(k,f){this.events[k]=f;}});
  const document={getElementById(id){if(!nodes.has(id))nodes.set(id,mk(id));return nodes.get(id);},querySelectorAll(){return []}};

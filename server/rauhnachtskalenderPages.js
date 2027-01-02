@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 const escapeHtml=text=>String(text).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const landingTemplate=()=>readFileSync(new URL('./rauhnachtskalender-assets/landing.html',import.meta.url),'utf8');
 export function calendarLandingReady(){
-  try{const template=landingTemplate();return ['{{NONCE}}','{{CONTRACT_VERSION}}','{{ORDER_TERMS}}','{{CHECKOUT_SUMMARY}}','{{DIGITAL_CONSENT}}','/api/rauhnachtskalender/checkout'].every(s=>template.includes(s));}
+  try{const template=landingTemplate();return ['{{NONCE}}','{{DELIVERY}}','href="/rauhnachtskalender/bestellen"','galleryDialog'].every(s=>template.includes(s));}
   catch{return false;}
 }
 
@@ -13,16 +13,15 @@ function landingPage(res,config) {
   calendarHeaders(res);
   res.set('Content-Security-Policy', `default-src 'none'; script-src 'nonce-${nonce}'; style-src 'nonce-${nonce}' 'self'; style-src-attr 'unsafe-inline'; img-src 'self'; font-src 'self'; connect-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'`);
   const snapshot=makeCalendarContractSnapshot(config);
-  const values={NONCE:nonce,DELIVERY:escapeHtml(snapshot.delivery),ORDER_TERMS:escapeHtml(snapshot.terms),
-    TAX_NOTICE:escapeHtml(snapshot.taxNotice),CHECKOUT_SUMMARY:escapeHtml(snapshot.summary),CONTRACT_VERSION:escapeHtml(snapshot.version),DIGITAL_CONSENT:escapeHtml(snapshot.digitalConsentText)};
-  const html=landingTemplate().replace(/\{\{(NONCE|DELIVERY|ORDER_TERMS|TAX_NOTICE|CHECKOUT_SUMMARY|CONTRACT_VERSION|DIGITAL_CONSENT)\}\}/g,(_match,key)=>values[key]);
+  const values={NONCE:nonce,DELIVERY:escapeHtml(snapshot.delivery)};
+  const html=landingTemplate().replace(/\{\{(NONCE|DELIVERY)\}\}/g,(_match,key)=>values[key]);
   res.type('html').send(html);
 }
 import { calendarHeaders, makeCalendarContractSnapshot } from './rauhnachtskalender.js';
 
 const months=['Januar','Februar','März','April','Mai','Juni','Juli','August','September','Oktober','November','Dezember'];
 const styles=`
-:root{font-family:Inter,Arial,sans-serif;color:#164942;background:#fbf8f0;line-height:1.6}*{box-sizing:border-box}body{margin:0}main{max-width:790px;margin:2rem auto;padding:clamp(18px,5vw,42px);background:#fffdf7;border:1px solid #d3c3a2;border-radius:28px}h1{font-family:"Playfair Display",Georgia,serif;line-height:1.15;font-size:clamp(1.9rem,6vw,3.4rem);margin:.4em 0}h2,legend{font-family:"Playfair Display",Georgia,serif;color:#225f5b;font-size:1.55rem}.brand{display:flex;align-items:center;gap:.7rem;font-size:.74rem;letter-spacing:.18em;color:#715520;text-transform:uppercase}.brand img{width:46px;height:46px;border-radius:50%;object-fit:cover}button{font:inherit;font-weight:bold;border:0;border-radius:24px;padding:13px 23px;background:#164942;color:white;cursor:pointer}button:disabled{opacity:.5;cursor:wait}label{display:block;margin:12px 0 6px;font-weight:600}input:not([type=checkbox]):not([type=radio]),textarea,select{font:inherit;width:100%;padding:11px;border:1px solid #779994;border-radius:9px;color:#174d4b;background:white}textarea{resize:vertical;min-height:60px}fieldset{border:1px solid #b7ccbf;padding:16px;margin:18px 0;border-radius:14px;min-width:0}.price{font-size:2rem;color:#7d6321;font-weight:bold}.hint{font-size:.9rem;color:#476661}a{color:#185d59}a:focus,button:focus,input:focus,textarea:focus,select:focus{outline:3px solid #be9233;outline-offset:3px}#status{padding:9px;font-weight:600;white-space:pre-wrap}pre{white-space:pre-wrap;overflow-wrap:anywhere}li{margin-bottom:9px}footer{font-size:.85rem;margin-top:2rem}
+:root{font-family:Inter,Arial,sans-serif;color:#164942;background:#fbf8f0;line-height:1.6}*{box-sizing:border-box}body{margin:0}main{max-width:790px;margin:2rem auto;padding:clamp(18px,5vw,42px);background:#fffdf7;border:1px solid #d3c3a2;border-radius:28px}h1{font-family:"Playfair Display",Georgia,serif;line-height:1.15;font-size:clamp(1.9rem,6vw,3.4rem);margin:.4em 0}h2,legend{font-family:"Playfair Display",Georgia,serif;color:#225f5b;font-size:1.55rem}.brand{display:flex;align-items:center;gap:.7rem;font-size:.74rem;letter-spacing:.18em;color:#715520;text-transform:uppercase}.brand img{width:46px;height:46px;border-radius:50%;object-fit:cover}button{font:inherit;font-weight:bold;border:0;border-radius:24px;padding:13px 23px;background:#164942;color:white;cursor:pointer}button:disabled{opacity:.5;cursor:wait}label{display:block;margin:12px 0 6px;font-weight:600}input:not([type=checkbox]):not([type=radio]),textarea,select{font:inherit;width:100%;padding:11px;border:1px solid #779994;border-radius:9px;color:#174d4b;background:white}textarea{resize:vertical;min-height:60px}fieldset{border:1px solid #b7ccbf;padding:16px;margin:18px 0;border-radius:14px;min-width:0}.price{font-size:2rem;color:#7d6321;font-weight:bold}.hint{font-size:.9rem;color:#476661}a{color:#185d59}a:focus,button:focus,input:focus,textarea:focus,select:focus{outline:3px solid #be9233;outline-offset:3px}#status{padding:9px;font-weight:600;white-space:pre-wrap}pre{white-space:pre-wrap;overflow-wrap:anywhere}li{margin-bottom:9px}footer{font-size:.85rem;margin-top:2rem}.contractTerms{white-space:pre-wrap;overflow-wrap:anywhere}.digitalConsent{display:flex;align-items:flex-start;gap:.55rem;margin:1rem 0;font-weight:400;cursor:pointer}.digitalConsent input{flex:0 0 auto;margin:.4em 0 0}.bookingLinks{font-size:.92rem}
 `;
 function page(res,title,body,script='') {
   const nonce=crypto.randomBytes(18).toString('base64');
@@ -31,6 +30,26 @@ function page(res,title,body,script='') {
   res.type('html').send(`<!doctype html><html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex,nofollow"><meta name="referrer" content="no-referrer"><title>${title}</title><link rel="stylesheet" href="/rauhnachtskalender/assets/fonts/fonts.css"><style nonce="${nonce}">${styles}</style></head><body><main><div class="brand"><img src="/rauhnachtskalender/assets/Logo-tuerkis.jpeg" alt="" width="46" height="46">Spirit Healing</div>${body}<footer>Von Herzen · Selcan &amp; Sabine<br><a href="/datenschutz">Datenschutz</a> · <a href="/impressum">Impressum</a> · <a href="/rauhnachtskalender/widerruf">Vertrag widerrufen</a></footer></main>${script?`<script nonce="${nonce}">${script}</script>`:''}</body></html>`);
 }
 
+const bookingScript=`const button=document.getElementById('checkout'),status=document.getElementById('checkoutStatus'),consent=document.getElementById('digitalConsent');
+let submitting=false;
+consent.checked=false;button.disabled=true;
+const updateCheckout=()=>{button.disabled=submitting||!consent.checked;};
+consent.addEventListener('change',updateCheckout);
+window.addEventListener('pageshow',event=>{if(event.persisted){submitting=false;consent.disabled=false;consent.checked=false;updateCheckout();}});
+button.addEventListener('click',async()=>{
+ if(submitting||consent.checked!==true)return;
+ submitting=true;consent.disabled=true;updateCheckout();status.textContent='Der sichere Checkout wird geöffnet …';
+ try{
+  const res=await fetch('/api/rauhnachtskalender/checkout',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({contractVersion:button.dataset.contractVersion,digitalConsent:consent.checked}),credentials:'omit',cache:'no-store',referrerPolicy:'no-referrer'});
+  const result=await res.json();if(res.status===409){status.textContent='Die Vertragsinformationen wurden aktualisiert. Bitte lade die Seite neu und prüfe sie.';submitting=false;consent.disabled=false;updateCheckout();return;}if(!res.ok||!result.ok)throw new Error();
+  const url=new URL(result.url);if(url.protocol!=='https:'||url.hostname!=='checkout.stripe.com')throw new Error();
+  location.assign(url.href);
+ }catch{status.textContent='Der Checkout ist momentan nicht erreichbar. Bitte versuche es später erneut.';submitting=false;consent.disabled=false;updateCheckout();}
+});`;
+function bookingPage(res,config){
+  const snapshot=makeCalendarContractSnapshot(config);
+  return page(res,'Kalender buchen · Spirit Healing',`<p class="hint"><a href="/rauhnachtskalender#bestellen">Zurück zum Kalenderangebot</a></p><h1>Dein persönlicher Rauhnachtskalender 2027</h1><p class="price">29,90 € <span class="hint">einmalig</span></p><p>Personalisierte Jahresübersicht, zwölf Monatsseiten und Wochenblätter als PDF zum Ausdrucken oder digitalen Ausfüllen.</p><p><strong>Lieferung:</strong> ${escapeHtml(snapshot.delivery)}</p><p>Nach bestätigter Zahlung erhältst du per E-Mail deinen persönlichen Fragebogen.</p><p class="bookingLinks"><a href="/rauhnachtskalender/vertragsbedingungen?v=${escapeHtml(snapshot.version)}">Bestellinformationen &amp; Widerruf</a></p><label for="digitalConsent" class="digitalConsent"><input id="digitalConsent" type="checkbox" required autocomplete="off"><span>${escapeHtml(snapshot.digitalConsentText)}</span></label><button id="checkout" data-contract-version="${escapeHtml(snapshot.version)}" type="button" disabled>Zu Stripe</button><p id="checkoutStatus" role="status" aria-live="polite"></p>`,bookingScript);
+}
 const formMarkup=`<h1>Dein persönlicher Rauhnachtskalender 2027</h1><p>Halte deine dreizehn Rauhnachtszettel und deine Notizen zu den Meditationen bereit. Schreibe uns nur das auf, was in deinem Kalender Ausdruck finden darf. Beschreibe deine Bilder mit Worten; du musst keine Bilder hochladen. Wenn sich zu einem Monat kein Bild oder Gefühl gezeigt hat, darf das Feld frei bleiben. Bitte keine Angaben zu anderen identifizierbaren Personen oder zu Krankheiten, Diagnosen oder belastenden Ereignissen.</p>
 <p id="status" role="status">Öffne diesen Fragebogen über den persönlichen Link aus deiner E-Mail.</p>
 <form id="intake" hidden autocomplete="off">
@@ -85,6 +104,21 @@ export function registerCalendarPages(app,{config,ready,getAdminMember}) {
   app.get('/rauhnachtskalender',async(_req,res,next)=>{
     if(!config.enabled || !await ready()) return next('route');
     try{return landingPage(res,config);}catch{return next('route');}
+  });
+  app.get('/rauhnachtskalender/bestellen',active,(_req,res)=>{try{return bookingPage(res,config);}catch{return res.status(503).type('text').send('Seite vorübergehend nicht verfügbar.');}});
+  // Public read-only terms for this exact checkout snapshot. No DB, Stripe or personal order access.
+  // A stale version cannot masquerade as the contract currently offered by the landing page.
+  app.get('/rauhnachtskalender/vertragsbedingungen',(req,res)=>{
+    calendarHeaders(res);
+    if(!config.enabled)return res.status(404).type('text').send('Seite nicht verfügbar');
+    try {
+      const snapshot=makeCalendarContractSnapshot(config);
+      if(req.query.v!==undefined && req.query.v!==snapshot.version){
+        res.status(409);
+        return page(res,'Bestellinformationen · Spirit Healing','<h1>Bestellinformationen wurden aktualisiert.</h1><p><a href="/rauhnachtskalender#bestellen">Bitte öffne das aktuelle Kalenderangebot erneut.</a></p>');
+      }
+      return page(res,'Bestellinformationen · Spirit Healing',`<h1>Bestellinformationen &amp; Widerruf</h1><h2>${escapeHtml(snapshot.product)}</h2><p>${escapeHtml(snapshot.price)}</p><p>${escapeHtml(snapshot.taxNotice)}</p><p><strong>Lieferung:</strong> ${escapeHtml(snapshot.delivery)}</p><p class="contractTerms">${escapeHtml(snapshot.summary)}</p><div class="contractTerms" id="contractTerms">${escapeHtml(snapshot.terms)}</div><p>${escapeHtml(snapshot.digitalConsentText)}</p><p><a href="/rauhnachtskalender/widerruf">Vertrag widerrufen</a></p><p class="hint">Vertragsversion: ${escapeHtml(snapshot.version)}</p><p><a href="/rauhnachtskalender#bestellen">Zurück zum Kalenderangebot</a></p>`);
+    } catch {return res.status(503).type('text').send('Seite vorübergehend nicht verfügbar.');}
   });
   app.get('/rauhnachtskalender/danke',active,(_req,res)=>page(res,'Dein Kalender · Spirit Healing',`<h1>Danke.</h1><p>Sobald Stripe uns deinen Zahlungseingang bestätigt hat, senden wir dir die Vertragsbestätigung und den persönlichen Link zu deinem Fragebogen per E-Mail. Falls die Zahlung noch verarbeitet wird, kann das etwas dauern.</p><p>Diese Seite selbst bestätigt noch keine erfolgreiche Zahlung.</p>`));
   app.get('/rauhnachtskalender/fragebogen',active,(_req,res)=>page(res,'Dein Kalender-Fragebogen · Spirit Healing',formMarkup,formScript));
