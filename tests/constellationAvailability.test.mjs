@@ -5,7 +5,7 @@ import express from 'express';
 import { completedConstellationSession, recordConstellationBooking, inventoryFromRows, constellationLinks } from '../server/constellationAvailability.js';
 import { registerBerlinWebhook } from '../server/berlinWebhook.js';
 import { BERLIN_LINK_IDS } from '../server/berlinMeasurement.js';
-import { constellationDays, constellationDayPath } from '../src/content/constellationDays.js';
+import { constellationDays, upcomingConstellationDays, constellationDayPath } from '../src/content/constellationDays.js';
 import { metadataForPath, structuredDataForPath } from '../src/seo/pageMeta.js';
 import { publicEvents } from '../src/content/replayFunnel.js';
 import { memberEvents } from '../src/content/memberEvents.js';
@@ -66,9 +66,14 @@ test('signed webhook updates inventory without advertising consent and rejects t
 test('calendar, Berlin overview and per-day SEO lead to the same day with the complete hierarchy', () => {
   for (const day of constellationDays) {
     const path = constellationDayPath(day).split('?')[0];
-    assert.equal(publicEvents.find(e => e.constellationDayId === day.id).href, constellationDayPath(day));
+    assert.equal(publicEvents.find(e => e.constellationDayId === day.id)?.href, upcomingConstellationDays.includes(day) ? constellationDayPath(day) : undefined);
     assert.equal(memberEvents.find(e => e.id === `constellation-${day.id}`).href, constellationDayPath(day));
     assert.equal(metadataForPath(path).notFound, false);
+    if (!upcomingConstellationDays.includes(day)) {
+      assert.equal(metadataForPath(path).noindex, true);
+      assert.deepEqual(structuredDataForPath(path), []);
+      continue;
+    }
     const graph = structuredDataForPath(path)[0]['@graph'];
     assert.equal(graph.filter(item => item['@type'] === 'Event').length, 1);
     const breadcrumbs = graph.find(item => item['@type'] === 'BreadcrumbList').itemListElement;
