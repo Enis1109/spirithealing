@@ -1,0 +1,38 @@
+[
+  {
+    "date": "2027-01-03",
+    "status": "fixed",
+    "title": "Die neue Erfahrungsgruppe",
+    "time": "19 Uhr",
+    "text": "Wir stellen euch das Konzept für den neuen Supervisionsraum vor. An diesem Abend ist Zeit für eure Fragen.",
+    "url": "/erfahrungsgruppe/",
+    "action": "Zur Erfahrungsgruppe"
+  },
+  {
+    "date": "2027-01-06",
+    "status": "fixed",
+    "title": "Abschluss der Rauhnächte",
+    "time": "19 Uhr · online",
+    "text": "Nach der gemeinsamen Meditation öffnest du deinen 13. Wunsch und gibst deiner Jahresessenz Worte.",
+    "url": "/rauhnaechte/",
+    "action": "Zum Programm"
+  },
+  {
+    "date": "2027-01-10",
+    "status": "idea",
+    "title": "Supervisionsabend",
+    "time": "Uhrzeit offen",
+    "text": "Der Abend steht zur Abstimmung. Sobald der Termin feststeht, findest du hier die Uhrzeit.",
+    "url": "/erfahrungsgruppe/",
+    "action": "So läuft der Abend ab"
+  },
+  {
+    "date": "2027-01-24",
+    "status": "idea",
+    "title": "Supervisionsabend",
+    "time": "Uhrzeit offen",
+    "text": "Der Abend steht zur Abstimmung. Sobald der Termin feststeht, findest du hier die Uhrzeit.",
+    "url": "/erfahrungsgruppe/",
+    "action": "So läuft der Abend ab"
+  }
+]

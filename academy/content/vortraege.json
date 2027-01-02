@@ -1,0 +1,62 @@
+[
+  {
+    "id": "drehbuch",
+    "title": "Wer schreibt dein inneres Drehbuch?",
+    "date": "6. Oktober 2026",
+    "duration": "90 Min.",
+    "topic": "anteile",
+    "art": "live1",
+    "text": "Du sagst Ja, obwohl in dir längst ein Nein lebt. Wir schauen gemeinsam, wie deine Erfahrungen, deine Erwartungen und die Reaktionen deines Körpers zusammenspielen. Wer übernimmt in diesem Moment das Zepter?",
+    "extra": "Zum ersten Abend gehört das Workbook „Eine neue Perspektive“."
+  },
+  {
+    "id": "anteile",
+    "title": "Eine Stufe tiefer: Deine inneren Anteile",
+    "date": "20. Oktober 2026",
+    "duration": "82 Min.",
+    "topic": "anteile",
+    "art": "live2",
+    "text": "Welche Aufgabe hat ein Anteil übernommen, der immer wieder aufpasst? Wir schauen auf seine Schutzabsicht und die Fähigkeiten, die er mitbringt.",
+    "extra": "Dazu gehört die Meditation „Das Geschenk deines Anteils“."
+  },
+  {
+    "id": "bindung",
+    "title": "Bindungsmuster verstehen",
+    "date": "3. November 2026",
+    "duration": "114 Min.",
+    "topic": "bindung",
+    "art": "rose",
+    "text": "Ein Teil möchte Nähe, ein anderer hält Abstand. Wir sprechen über Bindungsmuster und die unterschiedlichen Wege, auf denen wir versuchen, in Verbindung zu bleiben.",
+    "extra": ""
+  },
+  {
+    "id": "familie",
+    "title": "Familienaufstellung kennenlernen",
+    "date": "27. Oktober 2026",
+    "duration": "81 Min.",
+    "topic": "familie",
+    "art": "city",
+    "text": "Manche Aufgaben beginnen früh und wirken später wie ein Teil der eigenen Persönlichkeit. In der Familienaufstellung schauen wir auf den Platz, an dem eine solche Rolle entstanden ist.",
+    "extra": ""
+  },
+  {
+    "id": "bleiben",
+    "title": "Wie bleibe ich bei mir, wenn mir jemand wichtig ist?",
+    "date": "17. November 2026",
+    "duration": "111 Min.",
+    "topic": "bindung",
+    "art": "pair",
+    "text": "Wir schauen gemeinsam auf den Moment, in dem dein eigenes Bedürfnis und dein Wunsch nach Verbindung aufeinandertreffen. Woran merkst du, dass du dich anpasst?",
+    "extra": "Dazu gehört die geführte Übung „Bei mir bleiben“."
+  },
+  {
+    "id": "entscheidung",
+    "title": "Wer entscheidet eigentlich dein Leben?",
+    "date": "26. Juli 2026",
+    "duration": "61 Min.",
+    "topic": "anteile",
+    "art": "old",
+    "text": "Du weißt, was du verändern möchtest. Und trotzdem hält etwas in dir dagegen. Wir schauen uns an, was sich die unterschiedlichen Anteile für dich wünschen und wovor sie dich schützen möchten.",
+    "extra": ""
+  }
+]
